@@ -23,6 +23,8 @@ import { PointerDeviceKind } from '../../embedding/ohos/OhosTouchProcessor';
 import deviceInfo from '@ohos.deviceInfo';
 
 const INPUT_SUPPORT_API = 15;
+const PREIVEW_TEXT_SUPPORT_API = 17;
+const sdkApiVersion: number = deviceInfo.sdkApiVersion;
 
 export default class TextInputPlugin implements EditingStateWatcher {
   private static TAG = "TextInputPlugin";
@@ -48,6 +50,27 @@ export default class TextInputPlugin implements EditingStateWatcher {
     return this.mTextInputHandler.mEditable;
   }
 
+  // do preview the text in the editing widget
+  didChangePreviewTextEditingState(inputTarget: InputTarget, editable: ListenableEditingState): void {
+    let stringCache: string = editable.getStringCache();
+    // obtain the start index of editing preview text
+    let startIdx: number = editable.getLeftIdxOfPreviewTextRange();
+    let leftStringCache  = stringCache.substring(0, startIdx);
+    let rightStringCache = stringCache.substring(startIdx, stringCache.length);
+    // concat the string cache and preview text and show on the TextField
+    let finalStringCache = leftStringCache + editable.getPreviewText() + rightStringCache;
+    // update the selection range
+    let newSelectionStart: number = startIdx + editable.getPreviewText().length;
+    let newSelectionEnd: number = startIdx + editable.getPreviewText().length;
+
+    this.textInputChannel.updateEditingState(inputTarget.id, finalStringCache,
+      newSelectionStart, newSelectionEnd,
+      editable.getComposingStart(), editable.getComposingEnd())
+    // notify current cursor index to the InputMethodFramework
+    this.mTextInputHandler.inputMethodController.changeSelection(finalStringCache,
+      newSelectionStart, newSelectionEnd);
+  }
+
   didChangeEditingState(textChanged: boolean, selectionChanged: boolean, composingRegionChanged: boolean): void {
     let editable = this.mTextInputHandler.mEditable;
     let inputTarget = this.mTextInputHandler.inputTarget;
@@ -55,7 +78,10 @@ export default class TextInputPlugin implements EditingStateWatcher {
     if (configuration != null && configuration.enableDeltaModel) {
       this.textInputChannel.updateEditingStateWithDeltas(inputTarget.id, editable.extractBatchTextEditingDeltas());
       editable.clearBatchDeltas();
-    } else {
+    } else if (sdkApiVersion >= PREIVEW_TEXT_SUPPORT_API && editable.getPreviewText() != "") {
+      this.didChangePreviewTextEditingState(inputTarget, editable);
+    }
+    else {
       this.textInputChannel.updateEditingState(inputTarget.id, editable.getStringCache(),
         editable.getSelectionStart(), editable.getSelectionEnd(),
         editable.getComposingStart(), editable.getComposingEnd())
@@ -197,9 +223,44 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
       "text:" + editingState.text + " selectionStart:" + editingState.selectionStart + " selectionEnd:"
         + editingState.selectionEnd + " composingStart:" + editingState.composingStart + " composingEnd" +
       editingState.composingEnd);
+    this.mEditable.setPreviewText("");
+    this.mEditable.setIsCursorIdxOutOfPreviewTextRange(false);
     this.mEditable.updateTextInputState(editingState);
-    this.inputMethodController.changeSelection(this.mEditable.getSelectionString(), this.mEditable.getSelectionStart(),
-      this.mEditable.getSelectionEnd());
+    // notify current cursor index or selection range to the InputMethodFramework
+    this.inputMethodController.changeSelection(editingState.text,
+      editingState.selectionStart, editingState.selectionEnd);
+    if (sdkApiVersion >= PREIVEW_TEXT_SUPPORT_API) {
+      this.previewTextChangeSelection(editingState);
+    }
+  }
+
+  previewTextChangeSelection(editingState: TextEditState): void {
+    // if users only modify the cursor index without typing new preview text,
+    // clear the current preview text cache for avoiding inserting redundant preview text
+    // to insert at the current cursor position
+    let currCursorIndex: number = editingState.selectionStart;
+    let leftIdxOfPreviewText: number = this.mEditable.getLeftIdxOfPreviewTextRange();
+    let rightIdxOfPreviewText: number = this.mEditable.getRightIdxOfPreviewTextRange();
+
+    let isCursorIdxOutOfPreviewTextRange = (leftIdxOfPreviewText != rightIdxOfPreviewText) &&
+      (currCursorIndex < leftIdxOfPreviewText || currCursorIndex > rightIdxOfPreviewText)
+    // if user move the current cursor index out of editing preview text range,
+    // immediately inserting the first candidate word into the editing widget
+    if (isCursorIdxOutOfPreviewTextRange) {
+      // change selection async callback
+      this.inputMethodController.changeSelection(editingState.text, leftIdxOfPreviewText, rightIdxOfPreviewText)
+        .then(() => {
+          // force the cursor position at the end of editing preview text
+          editingState.selectionStart = rightIdxOfPreviewText;
+          editingState.selectionEnd = rightIdxOfPreviewText;
+          // update TextInputState and reset the preview text state
+          this.mEditable.updateTextInputState(editingState);
+          this.mEditable.setPreviewText("");
+        })
+        .catch((err: BusinessError) => {
+          console.error(`Failed to previewTextChangeSelection: ${JSON.stringify(err)}`);
+        })
+    }
   }
 
   clearClient(): void {
@@ -235,6 +296,10 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
 
   async attach(showKeyboard: boolean): Promise<void> {
     try {
+      // must register previewtext callbacks before attachment
+      if (sdkApiVersion >= PREIVEW_TEXT_SUPPORT_API) {
+        this.registerPreviewTextCallbacks();
+      }
       if (deviceInfo.sdkApiVersion >= INPUT_SUPPORT_API) {
         await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason());
       } else {
@@ -337,6 +402,29 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
     return this.configuration.inputType.type != inputMethod.TextInputType.NONE;
   }
 
+  registerPreviewTextCallbacks(): void {
+    try {
+      this.inputMethodController.on("setPreviewText", this.setPreviewTextCallback)
+    } catch (err) {
+      Log.e(TextInputMethodHandlerImpl.TAG, "Failed to subscribe setPreviewText:" + JSON.stringify(err));
+      this.unregisterPreviewTextCallbacks();
+      return;
+    }
+
+    try {
+      this.inputMethodController.on("finishTextPreview", this.finishPreviewTextCallback)
+    } catch (err) {
+      Log.e(TextInputMethodHandlerImpl.TAG, "Failed to subscribe finishTextPreview:" + JSON.stringify(err));
+      this.unregisterPreviewTextCallbacks();
+      return;
+    }
+  }
+
+  unregisterPreviewTextCallbacks(): void {
+    this.inputMethodController?.off("setPreviewText", this.setPreviewTextCallback)
+    this.inputMethodController?.off("finishTextPreview", this.finishPreviewTextCallback);
+  }
+
   listenKeyBoardEvent(): void {
     try {
       this.inputMethodController.on('insertText', this.insertTextCallback);
@@ -398,19 +486,39 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
     this.imcFlag = true;
   }
 
+  private setPreviewTextCallback = (text: string, range: inputMethod.Range) => {
+    Log.i(TextInputMethodHandlerImpl.TAG,
+      "setPreviewTextCallback: text = " + text + " range = " + JSON.stringify(range));
+    this.mEditable.handleInsertPreviewTextEvent(text, range);
+  }
+
+  private finishPreviewTextCallback = () => {
+    Log.i(TextInputMethodHandlerImpl.TAG, "finishPreviewTextCallback");
+    // When editing preview text, meanwhile switch the app to the background and
+    // the preview text will automatically insert into the string cache of TextField
+    this.mEditable.handleInsertTextEvent(this.mEditable.getPreviewText());
+    this.mEditable.clearPreviewTextContents();
+  }
+
   private insertTextCallback = (text: string) => {
-    Log.d(TextInputMethodHandlerImpl.TAG, "insertText: " + text);
     this.mEditable.handleInsertTextEvent(text);
-    this.inputMethodController.changeSelection(this.mEditable.getSelectionString(), this.mEditable.getSelectionStart(),
+    // notify the current cursor index to InputMethodFramework for preview mode
+    this.inputMethodController.changeSelection(this.mEditable.getStringCache(), this.mEditable.getSelectionStart(),
       this.mEditable.getSelectionEnd());
   }
 
   private deleteLeftCallback = (length: number) => {
     this.mEditable.handleDeleteEvent(false, length, this.configuration?.enableDeltaModel);
+    // notify the current cursor index to InputMethodFramework for preview mode
+    this.inputMethodController.changeSelection(this.mEditable.getStringCache(), this.mEditable.getSelectionStart(),
+      this.mEditable.getSelectionEnd());
   }
 
   private deleteRightCallback = (length: number) => {
     this.mEditable.handleDeleteEvent(true, length, this.configuration?.enableDeltaModel);
+    // notify the current cursor index to InputMethodFramework for preview mode
+    this.inputMethodController.changeSelection(this.mEditable.getStringCache(), this.mEditable.getSelectionStart(),
+      this.mEditable.getSelectionEnd());
   }
 
   private sendFunctionKeyCallback = (functionKey: inputMethod.FunctionKey) => {

@@ -49,7 +49,16 @@ export class ListenableEditingState {
   private mComposingStartWhenBeginBatchEdit: number = 0;
   private mComposingEndWhenBeginBatchEdit: number = 0;
 
-  constructor(TextInputChannel: TextInputChannel | null, client: number) {
+  // preview text
+  private mPreviewText: string;
+  private mPreviewTextStart: number = 0;
+  private mPreviewTextEnd: number = 0;
+  private mLeftIdxOfPreviewTextRange: number = 0;
+  private mRightIdxOfPreviewTextRange: number = 0;
+  private mIsCursorIdxOutOfPreviewTextRange: boolean = false;
+  private mIsEnglishPreviewMode: boolean = false;
+
+  constructor(TextInputChannel:TextInputChannel | null,client:number) {
     this.TextInputChannel = TextInputChannel;
     this.client = client
     this.mStringCache = "";
@@ -58,6 +67,7 @@ export class ListenableEditingState {
     this.mSelectionEndCache = 0;
     this.mComposingStartCache = -1;
     this.mComposingEndCache = -1;
+    this.mPreviewText = "";
   }
 
   extractBatchTextEditingDeltas(): ArrayList<TextEditingDelta> {
@@ -117,6 +127,59 @@ export class ListenableEditingState {
     return this.mStringCache.substring(this.mSelectionStartCache, this.mSelectionEndCache);
   }
 
+  getPreviewText(): string {
+    return this.mPreviewText;
+  }
+
+  getPreviewTextStart(): number {
+    return this.mPreviewTextStart;
+  }
+
+  getPreviewTextEnd(): number {
+    return this.mPreviewTextEnd;
+  }
+
+  getRightIdxOfPreviewTextRange() : number {
+    return this.mRightIdxOfPreviewTextRange;
+  }
+
+  getLeftIdxOfPreviewTextRange() : number {
+    return this.mLeftIdxOfPreviewTextRange;
+  }
+
+  setPreviewText(previewText: string): void {
+    this.mPreviewText = previewText;
+  }
+
+  setPreviewTextStart(previewTextStart: number): void {
+    this.mPreviewTextStart = previewTextStart;
+  }
+
+  setPreviewTextEnd(previewTextEnd: number): void {
+    this.mPreviewTextEnd = previewTextEnd;
+  }
+
+  updatePreviewTextRange(leftIdx: number, rightIdx: number): void {
+    this.mLeftIdxOfPreviewTextRange = leftIdx;
+    this.mRightIdxOfPreviewTextRange = rightIdx;
+  }
+
+  clearPreviewTextContents() : void {
+    this.mPreviewText = "";
+    this.mPreviewTextStart = 0;
+    this.mPreviewTextEnd = 0;
+    this.mLeftIdxOfPreviewTextRange = 0;
+    this.mRightIdxOfPreviewTextRange = 0;
+  }
+
+  setIsCursorIdxOutOfPreviewTextRange(hasChanged: boolean): void {
+    this.mIsCursorIdxOutOfPreviewTextRange = hasChanged;
+  }
+
+  getIsCursorIdxOutOfPreviewTextRange(): boolean {
+    return this.mIsCursorIdxOutOfPreviewTextRange;
+  }
+
   setSelectionStart(newSelectionStart: number): void {
     this.mSelectionStartCache = newSelectionStart;
   }
@@ -154,7 +217,47 @@ export class ListenableEditingState {
     }
   }
 
+  handleInsertPreviewTextEvent(text: string, range: inputMethod.Range): void {
+    // Determine whether it is in English preview input mode
+    if (range.start != -1 && range.end != -1 && text.indexOf("'") == -1) {
+      this.mIsEnglishPreviewMode = true;
+    }
+    // preview text callback with complete text contents，like a, a'b, a'b'c
+    // its text char do not appear one by one
+    this.setPreviewText(text);
+    this.setPreviewTextStart(range.start);
+    this.setPreviewTextEnd(range.end);
+
+    // update preview text start idx and end idx
+    let leftIdxOfPreviewText: number = this.getSelectionStart();
+    let rightIdxOfPreviewText: number = this.getSelectionStart() + text.length;
+    this.updatePreviewTextRange(leftIdxOfPreviewText, rightIdxOfPreviewText)
+
+    if (this.mListeners == null) {
+      Log.e(TAG, "handleInsertPreviewTextEvent, mListeners is null");
+      return;
+    }
+    this.notifyListenersIfNeeded(true, true, false);
+  }
+
   handleInsertTextEvent(text: string): void {
+    // clear preview text cache before insert the final texts
+    if (this.getPreviewText().length != 0) {
+      this.setPreviewText("");
+    }
+    // When previewTextChangeSelection async callback has been invoked, covering the previous preview text.
+    // But if that callback did not work, then manually insert the candidate word, covering the previous preview text.
+    if (this.getLeftIdxOfPreviewTextRange() < this.mSelectionStartCache &&
+      (this.getLeftIdxOfPreviewTextRange() != this.getRightIdxOfPreviewTextRange())) {
+      this.mSelectionStartCache = this.getLeftIdxOfPreviewTextRange();
+      this.mSelectionEndCache = this.getRightIdxOfPreviewTextRange();
+    } else if (this.mIsEnglishPreviewMode) {
+      // To comply with the specifications of Xiaoyi-InputMethod, change the
+      // range of inserted English chars
+      this.mSelectionStartCache = this.getPreviewTextStart();
+      this.mSelectionEndCache = this.getPreviewTextEnd();
+    }
+
     let start =
       this.mSelectionStartCache < this.mSelectionEndCache ? this.mSelectionStartCache : this.mSelectionEndCache;
     let end = this.mSelectionStartCache > this.mSelectionEndCache ? this.mSelectionStartCache : this.mSelectionEndCache;
@@ -179,6 +282,11 @@ export class ListenableEditingState {
       return;
     }
     this.notifyListenersIfNeeded(true, true, false);
+    // when preview text did insert, reset the params
+    this.updatePreviewTextRange(0, 0);
+    this.setPreviewTextStart(-1);
+    this.setPreviewTextEnd(-1);
+    this.mIsEnglishPreviewMode = false;
   }
 
   updateTextInputState(state: TextEditState): void {
@@ -285,6 +393,10 @@ export class ListenableEditingState {
   handleDeleteEvent(leftOrRight: boolean, length: number, enableDeltaModel: boolean | undefined): void {
     if (length === 0) {
       return;
+    }
+    // clear preview text cache
+    if (this.getPreviewText().length != 0) {
+      this.setPreviewText("");
     }
 
     if (enableDeltaModel && (this.mSelectionStartCache > 0)) {
