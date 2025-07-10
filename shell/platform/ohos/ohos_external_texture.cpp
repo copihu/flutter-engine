@@ -16,11 +16,10 @@
 #include <cerrno>
 #include <cstdint>
 #include <string>
+#include "flutter/shell/platform/ohos/ohos_vsync_voting_mgr.h"
 #include "fml/trace_event.h"
 #include "include/core/SkM44.h"
 #include "include/core/SkMatrix.h"
-#include "ohos_main.h"
-#include "flutter/shell/platform/ohos/ohos_vsync_voting_mgr.h"
 namespace flutter {
 
 #define MAX_DELAYED_FRAMES 3
@@ -91,18 +90,17 @@ OHOSExternalTexture::OHOSExternalTexture(int64_t id,
   }
 
   int32_t type = 0;
-  ret = OH_NativeWindow_NativeWindowHandleOpt(producer_nativewindow_, GET_SOURCE_TYPE, &type);
+  ret = OH_NativeWindow_NativeWindowHandleOpt(producer_nativewindow_,
+                                              GET_SOURCE_TYPE, &type);
   if (ret != 0) {
     FML_LOG(ERROR) << "Error with OH_NativeWindow_NativeWindowHandleOpt "
                    << ret;
   } else if (type != OH_SURFACE_SOURCE_VIDEO &&
-    type != OH_SURFACE_SOURCE_GAME &&
-    type != OH_SURFACE_SOURCE_CAMERA) {
+             type != OH_SURFACE_SOURCE_GAME &&
+             type != OH_SURFACE_SOURCE_CAMERA) {
     // 认为该外接纹理页面需要投120帧率
     need_120_fps_ = true;
   }
-
-  is_emulator_ = OhosMain::IsEmulator();
 }
 
 OHOSExternalTexture::~OHOSExternalTexture() {
@@ -207,7 +205,8 @@ void OHOSExternalTexture::MarkNewFrameAvailable() {
 
     // 通知 ohos_vsync_voting_mgr
     if (need_120_fps_) {
-      std::shared_ptr<OhosVsyncVotingMgr> votingMgr = OhosVsyncVotingMgr::GetInstance();
+      std::shared_ptr<OhosVsyncVotingMgr> votingMgr =
+          OhosVsyncVotingMgr::GetInstance();
       if (votingMgr != nullptr) {
         votingMgr->SetPlatformViewExist(true);
       }
@@ -957,11 +956,6 @@ void OHOSExternalTexture::GetNewTransformBound(SkM44& transform,
                                                SkRect& bounds) {
   if (pixelmap_buffer_ != nullptr || native_image_source_ == nullptr) {
     transform.setIdentity();
-    if (is_emulator_) {
-      // do a flip-V if we are in emulator.
-      transform = transform.preConcat(
-          SkM44(1, 0, 0, 0, 0, -1, 0, bounds.height(), 0, 0, 1, 0, 0, 0, 0, 1));
-    }
     return;
   }
 
@@ -980,12 +974,6 @@ void OHOSExternalTexture::GetNewTransformBound(SkM44& transform,
   // }
 
   SkM44 transform_origin = SkM44::ColMajor(matrix);
-
-  if (is_emulator_) {
-    // do a flip-V if we are in emulator.
-    transform_origin = transform_origin.preConcat(
-        SkM44(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1));
-  }
 
   // Note that SkM44's constructor parameters are in row-major order.
   // This operate is to do a flip-V and translate it to origin
