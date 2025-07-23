@@ -754,7 +754,9 @@ void PlatformViewOHOS::OnTouchEvent(
   return napi_facade_->FlutterViewOnTouchEvent(touchPacketString, size);
 }
 
-void PlatformViewOHOS::RunTask(OhosThreadType type, const fml::closure& task, int64_t millis) {
+void PlatformViewOHOS::RunTask(OhosThreadType type,
+                               const fml::closure& task,
+                               int64_t millis) {
   fml::RefPtr<fml::TaskRunner> TaskRunnerPtr = nullptr;
   switch (type) {
     case OhosThreadType::kPlatform:
@@ -778,7 +780,8 @@ void PlatformViewOHOS::RunTask(OhosThreadType type, const fml::closure& task, in
   }
 
   if (millis != 0) {
-    TaskRunnerPtr->PostDelayedTask(task, fml::TimeDelta::FromMilliseconds(millis));
+    TaskRunnerPtr->PostDelayedTask(task,
+                                   fml::TimeDelta::FromMilliseconds(millis));
   } else {
     fml::TaskRunner::RunNowOrPostTask(TaskRunnerPtr, task);
   }

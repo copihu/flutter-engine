@@ -446,7 +446,8 @@ std::optional<RunConfiguration> OHOSShellHolder::BuildRunConfiguration(
         IsolateConfiguration::CreateForKernel(std::move(kernel_blob));
   }
 
-  std::shared_ptr<OhosVsyncVotingMgr> votingMgr = OhosVsyncVotingMgr::GetInstance();
+  std::shared_ptr<OhosVsyncVotingMgr> votingMgr =
+      OhosVsyncVotingMgr::GetInstance();
   if (votingMgr != nullptr) {
     votingMgr->SetAssetProvider(asset_provider_->Clone());
   }

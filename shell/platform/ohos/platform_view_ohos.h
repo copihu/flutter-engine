@@ -153,7 +153,9 @@ class PlatformViewOHOS final : public PlatformView {
 
   void OnTouchEvent(std::shared_ptr<std::string[]> touchPacketString, int size);
 
-  void RunTask(OhosThreadType type, const fml::closure& task, int64_t millis = 0);
+  void RunTask(OhosThreadType type,
+               const fml::closure& task,
+               int64_t millis = 0);
 
   void SetSemanticsBridge(std::shared_ptr<SemanticsBridge> bridge,
                           std::shared_ptr<std::mutex> mutex);
