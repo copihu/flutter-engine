@@ -1066,7 +1066,8 @@ napi_value PlatformViewOHOSNapi::nativeUpdateRefreshRate(
     auto newSet = std::make_shared<std::set<int>>(*all_refresh_rates);
     newSet->insert(refreshRate);
     std::atomic_store(&all_refresh_rates, newSet);
-    FML_LOG(INFO) << "PlatformViewOHOSNapi: Add new refresh rate " << refreshRate;
+    FML_LOG(INFO) << "PlatformViewOHOSNapi: Add new refresh rate "
+                  << refreshRate;
   }
   return nullptr;
 }
@@ -2644,7 +2645,8 @@ napi_value PlatformViewOHOSNapi::nativeAnimationVoting(
   ret = napi_get_value_int32(env, args[0], &type);
   if (ret != napi_ok) {
     FML_LOG(ERROR) << "nativeAnimationVoting type "
-                      "napi_get_value_int32 error, " << ret;
+                      "napi_get_value_int32 error, "
+                   << ret;
     return nullptr;
   }
 
@@ -2652,19 +2654,22 @@ napi_value PlatformViewOHOSNapi::nativeAnimationVoting(
   ret = napi_get_value_double(env, args[1], &velocity);
   if (ret != napi_ok) {
     FML_LOG(ERROR) << "nativeAnimationVoting velocity "
-                      "napi_get_value_double error, " << ret;
+                      "napi_get_value_double error, "
+                   << ret;
     return nullptr;
   }
 
-  std::shared_ptr<OhosVsyncVotingMgr> votingMgr = OhosVsyncVotingMgr::GetInstance();
+  std::shared_ptr<OhosVsyncVotingMgr> votingMgr =
+      OhosVsyncVotingMgr::GetInstance();
   if (votingMgr == nullptr) {
     return nullptr;
   }
 
   switch (type) {
     case static_cast<int>(AnimationType::AN_TYPE_TRANSLATE):
-      votingMgr->VoteAnimationValue(AnimationType::AN_TYPE_TRANSLATE,
-        PlatformViewOHOSNapi::display_density_pixels, velocity);
+      votingMgr->VoteAnimationValue(
+          AnimationType::AN_TYPE_TRANSLATE,
+          PlatformViewOHOSNapi::display_density_pixels, velocity);
       break;
     default:
       break;
@@ -2686,7 +2691,8 @@ napi_value PlatformViewOHOSNapi::nativeVideoVoting(napi_env env,
   ret = napi_get_value_int32(env, args[0], &second);
   if (ret != napi_ok) {
     FML_LOG(ERROR) << "nativeVideoVoting second "
-                      "napi_get_value_int32 error, " << ret;
+                      "napi_get_value_int32 error, "
+                   << ret;
     return nullptr;
   }
 
@@ -2694,11 +2700,13 @@ napi_value PlatformViewOHOSNapi::nativeVideoVoting(napi_env env,
   ret = napi_get_value_int32(env, args[1], &frameCount);
   if (ret != napi_ok) {
     FML_LOG(ERROR) << "nativeVideoVoting frameCount "
-                      "napi_get_value_int32 error, " << ret;
+                      "napi_get_value_int32 error, "
+                   << ret;
     return nullptr;
   }
 
-  std::shared_ptr<OhosVsyncVotingMgr> votingMgr = OhosVsyncVotingMgr::GetInstance();
+  std::shared_ptr<OhosVsyncVotingMgr> votingMgr =
+      OhosVsyncVotingMgr::GetInstance();
   if (votingMgr != nullptr) {
     votingMgr->VoteVideoValue(second, frameCount);
   }
@@ -2709,7 +2717,8 @@ napi_value PlatformViewOHOSNapi::nativeVideoVoting(napi_env env,
 napi_value PlatformViewOHOSNapi::nativePrefetchFramesCfg(
     napi_env env,
     napi_callback_info info) {
-  std::shared_ptr<OhosVsyncVotingMgr> votingMgr = OhosVsyncVotingMgr::GetInstance();
+  std::shared_ptr<OhosVsyncVotingMgr> votingMgr =
+      OhosVsyncVotingMgr::GetInstance();
   if (votingMgr != nullptr) {
     votingMgr->ParseFramesCfg();
   }
