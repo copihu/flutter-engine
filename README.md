@@ -81,7 +81,7 @@
    flutter build hap --target-platform ohos-arm64 --release --local-engine=<DIR>/engine/src/out/ohos_release_arm64/ --local-engine-host=<DIR>//engine/src/out/host_release
    ```
    
-6. 更新代码：在 `engine` 目录，执行`./ohos -b master`
+6. 更新代码：在 `engine` 目录，执行 `./ohos -b 目标分支名`，例如要编译 oh-3.27.4-dev 分支引擎代码 ，执行命令 `./ohos -b oh-3.27.4-dev`。
 
 ## FAQ
 1. 提示`Permission denied:` 执行 `chmod +x <脚本文件>` 添加执行权限
