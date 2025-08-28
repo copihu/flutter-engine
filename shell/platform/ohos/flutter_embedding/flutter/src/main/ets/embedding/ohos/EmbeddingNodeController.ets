@@ -80,7 +80,14 @@ export class EmbeddingNodeController extends NodeController {
     this.builderNode?.dispose();
   }
 
-  postInputEvent(event: MouseEvent) {
+  postMouseEvent(event: MouseEvent) {
+    // 避免编译报错，postInputEvent属于API20的接口
+    if (typeof (this.builderNode as ESObject)?.postInputEvent == 'function') {
+      (this.builderNode as ESObject)?.postInputEvent(event);
+    }
+  }
+
+  postAxisEvent(event: AxisEvent) {
     // 避免编译报错，postInputEvent属于API20的接口
     if (typeof (this.builderNode as ESObject)?.postInputEvent == 'function') {
       (this.builderNode as ESObject)?.postInputEvent(event);
