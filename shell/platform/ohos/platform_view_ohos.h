@@ -159,6 +159,9 @@ class PlatformViewOHOS final : public PlatformView {
                const fml::closure& task,
                int64_t millis = 0);
 
+  void OnAxisEvent(const std::shared_ptr<std::string[]>& axisPacketString,
+                   const int& size);
+
   void SetSemanticsBridge(std::shared_ptr<SemanticsBridge> bridge,
                           std::shared_ptr<std::mutex> mutex);
   void AccessibilityAnnounce(std::unique_ptr<char[]>& message);
