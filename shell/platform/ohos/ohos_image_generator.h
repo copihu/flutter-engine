@@ -28,7 +28,8 @@ namespace flutter {
 
 class OHOSImageGenerator : public ImageGenerator {
  private:
-  explicit OHOSImageGenerator(OH_ImageSourceNative* image_source);
+  explicit OHOSImageGenerator(OH_ImageSourceNative* image_source,
+                              const sk_sp<SkData>& data);
 
  public:
   ~OHOSImageGenerator();
@@ -64,6 +65,8 @@ class OHOSImageGenerator : public ImageGenerator {
 
  private:
   OH_ImageSourceNative* image_source_;
+  const sk_sp<SkData> data_;
+
   SkImageInfo origin_image_info_;
   uint32_t frame_count_ = 0;
   bool is_hdr_ = false;
