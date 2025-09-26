@@ -326,7 +326,7 @@ void PlatformViewOHOSNapi::FlutterViewHandlePlatformMessage(
       FML_DLOG(ERROR) << "napi_create_string_utf8 err " << status;
       return;
     }
-    FML_DLOG(INFO) << "FlutterViewHandlePlatformMessage mapData= " << mapData;
+
     if (mapData) {
       delete mapData;
     }

@@ -263,7 +263,7 @@ void OhosVsyncVotingMgr::VotingByNativeVsync(OH_NativeVSync* handle) {
   std::ostringstream oss;
   oss << "{" << min << "," << max << "," << resultFrameRate << "}";
   std::string rangeStr = oss.str();
-  FML_LOG(INFO) << "SetExpectedFrameRateRange : " << rangeStr.c_str();
+  FML_DLOG(INFO) << "SetExpectedFrameRateRange : " << rangeStr.c_str();
   TRACE_EVENT1("flutter", "SetExpectedFrameRateRange", "range",
                rangeStr.c_str());
 
@@ -420,8 +420,9 @@ int OhosVsyncVotingMgr::ParseFramesCfgImpl(void) {
   std::unique_ptr<fml::Mapping> framesCfgMapping =
       asset_provider_->GetAsMapping(std::string(FRAMES_CFG_JSON));
   if (framesCfgMapping == nullptr) {
-    FML_LOG(ERROR) << "Failed to GetAsMapping";
-    return RET_FAILED;
+    FML_LOG(INFO) << "framesconfig.json not exist, force LTPO enable";
+    switchStatus_ = LTPO_SWITCH_ON;
+    return RET_SUCCEED;
   }
 
   const char* data =
