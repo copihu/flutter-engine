@@ -2734,8 +2734,9 @@ napi_value PlatformViewOHOSNapi::nativeAnimationVoting(
   return nullptr;
 }
 
-napi_value PlatformViewOHOSNapi::nativeVideoVoting(napi_env env,
-                                                   napi_callback_info info) {
+napi_value PlatformViewOHOSNapi::nativeVideoVoting(
+    napi_env env,
+    napi_callback_info info) {
   size_t argc = 2;
   napi_value args[2] = {nullptr};
   napi_status ret = napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
