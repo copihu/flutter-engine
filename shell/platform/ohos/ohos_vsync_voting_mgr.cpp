@@ -420,9 +420,8 @@ int OhosVsyncVotingMgr::ParseFramesCfgImpl(void) {
   std::unique_ptr<fml::Mapping> framesCfgMapping =
       asset_provider_->GetAsMapping(std::string(FRAMES_CFG_JSON));
   if (framesCfgMapping == nullptr) {
-    FML_LOG(INFO) << "framesconfig.json not exist, force LTPO enable";
-    switchStatus_ = LTPO_SWITCH_ON;
-    return RET_SUCCEED;
+    FML_LOG(ERROR) << "Failed to GetAsMapping";
+    return RET_FAILED;
   }
 
   const char* data =

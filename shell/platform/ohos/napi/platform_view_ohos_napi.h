@@ -279,7 +279,8 @@ class PlatformViewOHOSNapi {
   static napi_value nativeAnimationVoting(napi_env env,
                                           napi_callback_info info);
 
-  static napi_value nativeVideoVoting(napi_env env, napi_callback_info info);
+  static napi_value nativeVideoVoting(napi_env env,
+                                      napi_callback_info info);
 
   static napi_value nativePrefetchFramesCfg(napi_env env,
                                             napi_callback_info info);
