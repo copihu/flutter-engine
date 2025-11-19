@@ -91,7 +91,7 @@ OHOSImageGenerator::OHOSImageGenerator(OH_ImageSourceNative* image_source,
   OH_ImageSourceInfo_GetDynamicRange(info, &is_hdr_);
   OH_ImageSourceInfo_Release(info);
   origin_image_info_ = SkImageInfo::Make(width, height, kRGBA_8888_SkColorType,
-                                         kOpaque_SkAlphaType);
+                                         kPremul_SkAlphaType);
 
   // this is used for gif.
   OH_ImageSourceNative_GetFrameCount(image_source, &frame_count_);
