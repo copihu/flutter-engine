@@ -489,7 +489,7 @@ class TextInputCallback implements MethodCallHandler {
   }
 
   setCursorPosition() {
-        const XComponentPosition = componentUtils.getRectangleById(this.viewId);
+    const XComponentPosition = componentUtils.getRectangleById(this.viewId);
     const screenOffsetX = XComponentPosition.screenOffset.x;
     const screenOffsetY = XComponentPosition.screenOffset.y;
     this.textInputMethodHandler.setCursorSizeAndPosition({
