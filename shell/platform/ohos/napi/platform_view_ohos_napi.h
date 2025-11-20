@@ -275,6 +275,8 @@ class PlatformViewOHOSNapi {
                                                     napi_callback_info info);
   static napi_value nativeSetDVsyncSwitch(napi_env env,
                                           napi_callback_info info);
+  static napi_value nativeSetQosOnLowMemory(napi_env env,
+                                      napi_callback_info info);
 
   static napi_value nativeAnimationVoting(napi_env env,
                                           napi_callback_info info);
