@@ -18,12 +18,15 @@
 
 namespace flutter {
 using namespace std;
-using SetExpectedFrameRateRangeFunc_ = int(*)(OH_NativeVSync* nativeVsync,
-                                              OH_NativeVSync_ExpectedRateRange* range);
+using SetExpectedFrameRateRangeFunc_ =
+  int(*)(OH_NativeVSync* nativeVsync,
+         OH_NativeVSync_ExpectedRateRange* range);
 
-static constexpr int32_t LTPO_SWITCH_OFF = 0;
-static constexpr int32_t LTPO_SWITCH_ON = 1;
-static constexpr int32_t LTPO_SWITCH_NOT_INIT = 2;
+enum class LTPOSwitchState {
+  LTPO_SWITCH_OFF = 0,
+  LTPO_SWITCH_ON = 1,
+  LTPO_SWITCH_NOT_INIT = 2,
+};
 
 enum class AnimationType {
   AN_TYPE_TRANSLATE = 0,
@@ -39,6 +42,8 @@ enum class VVMTouchType {
 
 class OhosVsyncVotingMgr {
 public:
+  OhosVsyncVotingMgr();
+
   ~OhosVsyncVotingMgr();
 
   OhosVsyncVotingMgr(OhosVsyncVotingMgr&) = delete;
@@ -65,11 +70,9 @@ public:
 
   void SetPlatformViewExist(bool isExist);
 
-  uint32_t CheckVotingSwitchState(void);
+  LTPOSwitchState CheckVotingSwitchState(void);
 
 private:
-  OhosVsyncVotingMgr();
-
   int ParseFramesCfgImpl(void);
 
   void VoteANTranslate(double velocity);
@@ -79,17 +82,24 @@ private:
   void ParseTranslate(const Json::Value& arr);
 
 private:
+  // The expected voting frame rate from animation.
   atomic<int> animationVoting_ = 0;
 
+  // The temporary voting frame rate from animation.
+  // Needed to further decide on the final frame rate of the animation.
+  atomic<int> animationVotingTemp_ = 0;
+
+  // The expected voting frame rate from touch event.
   atomic<int> touchVoting_ = 0;
 
+  // The expected voting frame rate from video.
   atomic<int> videoVoting_ = 0;
 
   atomic<bool> isPlatformViewExist_ = false;
 
   int localFrameRate_ = 0;
 
-  uint32_t switchStatus_ = LTPO_SWITCH_NOT_INIT;
+  LTPOSwitchState switchStatus_ = LTPOSwitchState::LTPO_SWITCH_NOT_INIT;
 
   bool isTouchDown_ = false;
 
@@ -103,7 +113,10 @@ private:
 
   vector<map<string, int> > framesSet;
 
+  // call the OH_NativeVSync_SetExpectedFrameRateRange function
   void* libHandle_;
+
+  int animationVotingVsyncTimes_ = 0;
 
   SetExpectedFrameRateRangeFunc_ setExpectedFrameRateRangeFunc_ = nullptr;
 }; // class OhosVsyncVotingMgr
