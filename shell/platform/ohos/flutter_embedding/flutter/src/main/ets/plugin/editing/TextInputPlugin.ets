@@ -126,6 +126,8 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
     { textInputType: inputMethod.TextInputType.TEXT, enterKeyType: inputMethod.EnterKeyType.NONE };
   private keyboardFocusState: boolean = false;
   private focusViewId: string = "";
+  private isInputMethodAttached: boolean = false;
+  private cacheFuncIsNotAttached: Array<ESObject> = [];
 
   constructor(plugin: TextInputPlugin | Any, viewId: string) {
     this.textConfig = {
@@ -209,15 +211,19 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
   }
 
   setCursorSizeAndPosition(cursorInfo: inputMethod.CursorInfo) {
-    try {
-      this.inputMethodController.updateCursor(cursorInfo, (err: BusinessError) => {
-        if (err) {
-          Log.e(TextInputMethodHandlerImpl.TAG, "Failed to updateCursor:" + JSON.stringify(err));
-          return;
-        }
-      })
-    } catch (err) {
-      Log.e(TextInputMethodHandlerImpl.TAG, "Failed to updateCursor:" + JSON.stringify(err));
+    if (this.isInputMethodAttached) {
+      try {
+        this.inputMethodController.updateCursor(cursorInfo, (err: BusinessError) => {
+          if (err) {
+            Log.e(TextInputMethodHandlerImpl.TAG, "Failed to updateCursor:" + JSON.stringify(err));
+            return;
+          }
+        })
+      } catch (err) {
+        Log.e(TextInputMethodHandlerImpl.TAG, "Failed to updateCursor:" + JSON.stringify(err));
+      }
+    } else {
+      this.cacheFuncIsNotAttached.push({key: "setCursorSizeAndPosition", value: cursorInfo});
     }
   }
 
@@ -230,17 +236,17 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
     this.mEditable.setIsCursorIdxOutOfPreviewTextRange(false);
     this.mEditable.updateTextInputState(editingState);
     // notify current cursor index or selection range to the InputMethodFramework
-    this.inputMethodController.changeSelection(editingState.text,
-      -1, -1, (err: BusinessError) => {
+    if (this.isInputMethodAttached) {
+      this.inputMethodController.changeSelection("", -1, -1, (err: BusinessError) => {
         if (err) {
           Log.e(TextInputMethodHandlerImpl.TAG, `Failed to changeSelection, code: ${err.code}, message: ${err.message}`);
           return;
         }
-        this.inputMethodController.changeSelection(editingState.text, 
-          editingState.selectionStart, editingState.selectionEnd);
-    });
-    if (sdkApiVersion >= PREIVEW_TEXT_SUPPORT_API) {
-      this.previewTextChangeSelection(editingState);
+        this.inputMethodController.changeSelection(editingState.text, editingState.selectionStart,
+          editingState.selectionEnd);
+      });
+    } else {
+      this.cacheFuncIsNotAttached.push({key: "setEditingState", value: editingState});
     }
   }
 
@@ -296,6 +302,7 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
 
   private async hideTextInput(): Promise<void> {
     await this.inputMethodController.detach().then(() => {
+      this.isInputMethodAttached = false;
       this.keyboardStatus = inputMethod.KeyboardStatus.HIDE;
       this.cancelListenKeyBoardEvent();
     }).catch((err: BusinessError) => {
@@ -310,10 +317,16 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
       if (sdkApiVersion >= PREIVEW_TEXT_SUPPORT_API) {
         this.registerPreviewTextCallbacks();
       }
-      if (deviceInfo.sdkApiVersion >= INPUT_SUPPORT_API) {
-        await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason());
+      if (deviceInfo.sdkApiVersion >= INPUT_SUPPORT_API) { 
+        await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason()).then(()=>{
+          this.isInputMethodAttached = true;
+          this.cacheMethodCall();
+        });
       } else {
-        await this.inputMethodController.attach(showKeyboard, this.textConfig);
+        await this.inputMethodController.attach(showKeyboard, this.textConfig).then(()=>{
+          this.isInputMethodAttached = true;
+          this.cacheMethodCall();
+        });
       }
       this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
     } catch (err) {
@@ -339,6 +352,22 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
     }
   }
 
+  cacheMethodCall() {
+    this.cacheFuncIsNotAttached.forEach((item: ESObject) => {
+      switch(item.key) {
+        case "setCursorSizeAndPosition":
+          this.setCursorSizeAndPosition(item.value);
+          break;
+        case "setEditingState":
+          this.setEditingState(item.value);
+          break;
+        default:
+          break;
+      }
+    })
+    this.cacheFuncIsNotAttached.length = 0;
+  }
+
   handleChangeFocus(focusState: boolean) {
     if (focusState && this.keyboardFocusState) {
       // When the app loses focus, the system automatically detaches the input method.
@@ -359,6 +388,7 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
         if(focusState && isPhysicalKeyboard && this.keyboardFocusState) {
           this.cancelListenKeyBoardEvent();
           this.inputMethodController.detach().then(async () =>{
+            this.isInputMethodAttached = false;
             await this.attach(true);
             this.listenKeyBoardEvent();
           })
