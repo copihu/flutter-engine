@@ -257,6 +257,9 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
     } else {
       this.cacheFuncIsNotAttached.push({key: "setEditingState", value: editingState});
     }
+    if (sdkApiVersion >= PREIVEW_TEXT_SUPPORT_API) {	
+      this.previewTextChangeSelection(editingState);	
+    }
   }
 
   previewTextChangeSelection(editingState: TextEditState): void {
