@@ -214,12 +214,14 @@ source_set("fml") {
       "platform/ohos/paths_ohos.h",
       "platform/ohos/timerfd.cc",
       "platform/ohos/timerfd.h",
+      "platform/ohos/hiappevent/ohos_hiappevent.cpp",
     ]
     libs += [ "ohhicollie" ]
     libs += [ "hilog_ndk.z" ]
     libs += [ "ace_napi.z" ]
     libs += [ "uv" ]
     libs += [ "hitrace_ndk.z" ]
+    libs += [ "hiappevent_ndk.z" ]
     libs += [ "deviceinfo_ndk.z" ]
   } else if (is_linux) {
     sources += [
