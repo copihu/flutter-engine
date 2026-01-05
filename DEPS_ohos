@@ -341,7 +341,7 @@ deps = {
   #  Var('flutter_git') + '/third_party/protobuf-gn' + '@' + Var('dart_protobuf_gn_rev'),
 
   'src/flutter/third_party/dart':
-   Var('ohos_git') + '/fluttertpc_dart_sdk.git' + '@' + 'b9948e336877e5f3411a86d301c418a0cf8606f8',
+   Var('ohos_git') + '/fluttertpc_dart_sdk.git' + '@' + '47532e31715668442930c7d2f3884e814657f7e1',
 
   # WARNING: Unused Dart dependencies in the list below till "WARNING:" marker are removed automatically - see create_updated_flutter_deps.py.
 
