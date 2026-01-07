@@ -1,0 +1,75 @@
+# Copyright (c) 2025 Huawei Device Co., Ltd. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE_HW file.
+
+# This file collects all required cipd packages, mainly used to lock cipd package versions
+#
+# You can generate cipd_manifest.versions using the following command:
+#   cipd ensure-file-resolve -ensure-file cipd_manifest.txt
+
+$ResolvedVersions cipd_manifest.versions
+
+# Fully supported platforms.
+$VerifiedPlatform linux-amd64
+
+$ParanoidMode CheckPresence
+$OverrideInstallMode copy
+
+# vpython2.7
+# infra/tools/luci/vpython2.7/${platform} git_revision:cc21a500756c924a48f46f4755d3857133d8caa0
+
+@Subdir src/flutter/buildtools/linux-x64/clang
+fuchsia/third_party/clang/linux-amd64 git_revision:725656bdd885483c39f482a01ea25d67acf39c46
+
+@Subdir src/flutter/prebuilts/linux-arm64/dart-sdk
+flutter/dart-sdk/linux-arm64 git_revision:42f3fc1c648bc66e56c822a95e6139bb116020c3
+
+@Subdir src/flutter/prebuilts/linux-x64/dart-sdk
+flutter/dart-sdk/linux-amd64 git_revision:42f3fc1c648bc66e56c822a95e6139bb116020c3
+
+@Subdir src/flutter/prebuilts/linux-x64/esbuild
+flutter/tools/esbuild/linux-amd64 0.19.5
+
+@Subdir src/flutter/third_party/android_embedding_dependencies
+flutter/android/embedding_bundle last_updated:2024-09-10T16:32:16-0700
+
+@Subdir src/flutter/third_party/android_tools
+flutter/android/sdk/all/${platform} version:35v1
+
+@Subdir src/flutter/third_party/android_tools/google-java-format
+flutter/android/google-java-format version:1.7-1
+
+@Subdir src/flutter/third_party/android_tools/trace_to_text
+perfetto/trace_to_text/${platform} git_tag:v25.0
+
+@Subdir src/flutter/third_party/dart/third_party/devtools
+dart/third_party/flutter/devtools git_revision:f5e84f91b32b219d646cfb87a891cd143dc84056
+
+@Subdir src/flutter/third_party/dart/tools/sdks/dart-sdk
+dart/dart-sdk/${platform} git_revision:7e6469bd51d404916395a47b011d907d2c905121
+
+@Subdir src/flutter/third_party/gn
+gn/gn/${platform} git_revision:b79031308cc878488202beb99883ec1f2efd9a6d
+
+@Subdir src/flutter/third_party/google_fonts_for_unit_tests
+flutter/flutter_font_fallbacks c81f5a2b369b48df3728d2b247a27901bb76bbce0c40b343fe1cc924a36b36ea
+
+@Subdir src/flutter/third_party/gradle
+flutter/gradle version:8.9
+
+@Subdir src/flutter/third_party/java/openjdk
+flutter/java/openjdk/${platform} version:17
+
+@Subdir src/flutter/third_party/ninja
+infra/3pp/tools/ninja/${platform} version:2@1.11.1.chromium.4
+
+@Subdir src/flutter/tools/fuchsia/gn-sdk
+chromium/fuchsia/gn-sdk tHRCseOuPnZ5H4a7kb4Zl6YQ2rhEDWIzcEX3G9NPFhkC
+
+@Subdir src/flutter/tools/fuchsia/test_scripts
+chromium/fuchsia/test-scripts _fkA2GjLQH4bc_n2pbwmUEsGfjReXWXHt0zA1jm8EEkC
+
+@Subdir src/fuchsia/sdk/linux
+fuchsia/sdk/core/linux-amd64 xGr5ZkxX3CajAY1xuiKc6s4B5nzYO_3YViIpBbQzrjIC
+
+
