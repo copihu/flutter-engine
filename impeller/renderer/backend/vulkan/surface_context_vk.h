@@ -87,6 +87,8 @@ class SurfaceContextVK : public Context,
 
   int GetCurrentImageIndex();
 
+  int GetImagesCount();
+
   void SetRenderArea(std::optional<IRect> area);
 
   /// @brief Mark the current swapchain configuration as dirty, forcing it to be
@@ -107,9 +109,16 @@ class SurfaceContextVK : public Context,
 
   const std::shared_ptr<ContextVK>& GetParent() const;
 
+  bool GetAndResetChangedFlag() const {
+    bool ret = swapchain_changed_;
+    swapchain_changed_ = false;
+    return ret;
+  }
+
  private:
   std::shared_ptr<ContextVK> parent_;
   std::shared_ptr<SwapchainVK> swapchain_;
+  mutable bool swapchain_changed_ = true;
 };
 
 }  // namespace impeller

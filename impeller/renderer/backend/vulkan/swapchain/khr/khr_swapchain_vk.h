@@ -39,6 +39,8 @@ class KHRSwapchainVK final : public SwapchainVK {
 
   int GetCurrentImageIndex() override;
 
+  int GetImagesCount() override;
+
   void SetRenderArea(std::optional<IRect> area) override;
 
  private:

@@ -52,6 +52,13 @@ void KHRSwapchainVK::SetRenderArea(std::optional<IRect> area) {
   }
 }
 
+int KHRSwapchainVK::GetImagesCount() {
+  if (!IsValid()) {
+    return -1;
+  }
+  return impl_->GetImagesCount();
+}
+
 std::unique_ptr<Surface> KHRSwapchainVK::AcquireNextDrawable() {
   if (!IsValid()) {
     return nullptr;
