@@ -73,11 +73,13 @@ bool SurfaceContextVK::SetSwapchain(std::shared_ptr<SwapchainVK> swapchain) {
     VALIDATION_LOG << "Invalid swapchain.";
     return false;
   }
+  swapchain_changed_ = true;
   swapchain_ = std::move(swapchain);
   return true;
 }
 
 void SurfaceContextVK::ClearSwapchain() {
+  swapchain_changed_ = true;
   swapchain_ = nullptr;
 }
 
@@ -103,6 +105,13 @@ int SurfaceContextVK::GetCurrentImageIndex() {
   return -1;
 }
 
+int SurfaceContextVK::GetImagesCount() {
+  if (swapchain_) {
+    return swapchain_->GetImagesCount();
+  }
+  return -1;
+}
+
 void SurfaceContextVK::SetRenderArea(std::optional<IRect> area) {
   if (swapchain_) {
     swapchain_->SetRenderArea(area);
@@ -110,6 +119,7 @@ void SurfaceContextVK::SetRenderArea(std::optional<IRect> area) {
 }
 
 void SurfaceContextVK::UpdateSurfaceSize(const ISize& size) const {
+  swapchain_changed_ = true;
   swapchain_->UpdateSurfaceSize(size);
 }
 
