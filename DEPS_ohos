@@ -279,7 +279,7 @@ allowed_hosts = [
 ]
 
 deps = {
-  'src': Var('ohos_git') + '/fluttertpc_buildroot.git' + '@' + '7652518651dfa3316fa008da15c45e7c0331bc13',
+  'src': Var('ohos_git') + '/fluttertpc_buildroot.git' + '@' + '66fc0ed80fde78db8793c3197293b5cf5d2e0bee',
 
   'src/flutter/third_party/depot_tools':
   Var('chromium_git') + '/chromium/tools/depot_tools.git' + '@' + '580b4ff3f5cd0dcaa2eacda28cefe0f45320e8f7',
