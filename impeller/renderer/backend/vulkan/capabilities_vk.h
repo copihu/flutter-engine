@@ -315,6 +315,11 @@ class CapabilitiesVK final : public Capabilities,
   // |Capabilities|
   PixelFormat GetDefaultDepthStencilFormat() const override;
 
+#ifdef __OHOS__
+  // |Capabilities|
+  bool SupportsFramebufferColorSampleCount2x() const override;
+#endif  // __OHOS__
+
   // |Capabilities|
   PixelFormat GetDefaultGlyphAtlasFormat() const override;
 
