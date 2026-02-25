@@ -366,51 +366,60 @@ ContentContext::ContentContext(
   }
 
   if (context_->GetCapabilities()->SupportsFramebufferFetch()) {
+    Scalar sample_count = static_cast<Scalar>(options_trianglestrip.sample_count);
+
+#ifdef __OHOS__
+    // If sample_count is 2 but GPU doesn't support it, fall back to 1
+    if (sample_count == 2.0f && !context_->GetCapabilities()->SupportsFramebufferColorSampleCount2x()) {
+      sample_count = 1.0f;
+    }
+#endif  // __OHOS__
+
     framebuffer_blend_color_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kColor), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kColor), supports_decal, sample_count});
     framebuffer_blend_colorburn_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kColorBurn), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kColorBurn), supports_decal, sample_count});
     framebuffer_blend_colordodge_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kColorDodge), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kColorDodge), supports_decal, sample_count});
     framebuffer_blend_darken_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kDarken), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kDarken), supports_decal, sample_count});
     framebuffer_blend_difference_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kDifference), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kDifference), supports_decal, sample_count});
     framebuffer_blend_exclusion_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kExclusion), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kExclusion), supports_decal, sample_count});
     framebuffer_blend_hardlight_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kHardLight), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kHardLight), supports_decal, sample_count});
     framebuffer_blend_hue_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kHue), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kHue), supports_decal, sample_count});
     framebuffer_blend_lighten_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kLighten), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kLighten), supports_decal, sample_count});
     framebuffer_blend_luminosity_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kLuminosity), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kLuminosity), supports_decal, sample_count});
     framebuffer_blend_multiply_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kMultiply), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kMultiply), supports_decal, sample_count});
     framebuffer_blend_overlay_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kOverlay), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kOverlay), supports_decal, sample_count});
     framebuffer_blend_saturation_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kSaturation), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kSaturation), supports_decal, sample_count});
     framebuffer_blend_screen_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kScreen), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kScreen), supports_decal, sample_count});
     framebuffer_blend_softlight_pipelines_.CreateDefault(
         *context_, options_trianglestrip,
-        {static_cast<Scalar>(BlendSelectValues::kSoftLight), supports_decal});
+        {static_cast<Scalar>(BlendSelectValues::kSoftLight), supports_decal, sample_count});
   } else {
     blend_color_pipelines_.CreateDefault(
         *context_, options_trianglestrip,

@@ -780,4 +780,11 @@ ISize CapabilitiesVK::GetMaximumRenderPassAttachmentSize() const {
   return max_render_pass_attachment_size_;
 }
 
+#ifdef __OHOS__
+bool CapabilitiesVK::SupportsFramebufferColorSampleCount2x() const {
+  const auto supported = device_properties_.limits.framebufferColorSampleCounts;
+  return !!(supported & vk::SampleCountFlagBits::e2);
+}
+#endif  // __OHOS__
+
 }  // namespace impeller
