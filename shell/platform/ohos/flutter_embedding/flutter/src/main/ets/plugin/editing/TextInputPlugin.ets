@@ -22,6 +22,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { PointerDeviceKind } from '../../embedding/ohos/OhosTouchProcessor';
 import deviceInfo from '@ohos.deviceInfo';
 import KeyEventChannel from '../../embedding/engine/systemchannels/KeyEventChannel';
+import { appManager } from '@kit.AbilityKit';
 
 const INPUT_SUPPORT_API = 15;
 const PREIVEW_TEXT_SUPPORT_API = 17;
@@ -334,21 +335,59 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
         this.registerPreviewTextCallbacks();
       }
       if (deviceInfo.sdkApiVersion >= INPUT_SUPPORT_API) { 
-        await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason()).then(()=>{
-          this.isInputMethodAttached = true;
-          this.cacheMethodCall();
+        await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason()).then( async()=>{
+          let isDetached = false;
+          if(showKeyboard){
+          isDetached = await this.detachIfBackground();
+          }
+          if(isDetached) {
+            this.isInputMethodAttached = false;
+            this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
+          }else{
+            this.isInputMethodAttached = true;
+            this.cacheMethodCall();
+            this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
+          }
         });
       } else {
-        await this.inputMethodController.attach(showKeyboard, this.textConfig).then(()=>{
-          this.isInputMethodAttached = true;
-          this.cacheMethodCall();
+       await this.inputMethodController.attach(showKeyboard, this.textConfig).then( async ()=>{
+          let isDetached = false;
+          if(showKeyboard){
+            isDetached = await this.detachIfBackground();
+          }
+          if(isDetached) {
+            this.isInputMethodAttached = false;
+            this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
+          }else{
+            this.isInputMethodAttached = true;
+            this.cacheMethodCall();
+            this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
+          }
         });
       }
-      this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
     } catch (err) {
       Log.e(TextInputMethodHandlerImpl.TAG, "Failed to attach:" + JSON.stringify(err));
       this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
     }
+  }
+
+  private async detachIfBackground(): Promise<boolean> {
+      try {
+        const currentProcess = await appManager.getRunningProcessInformation();
+        if (currentProcess && currentProcess.length > 0 &&
+            currentProcess[0].state === appManager.ProcessState.STATE_FOREGROUND) {
+            try {
+                await this.inputMethodController.detach();
+                return true;
+              } catch (err) {
+                Log.e(TextInputMethodHandlerImpl.TAG, `detach error: ${JSON.stringify(err)}`);
+                return false;
+            }
+          }
+      } catch (err) {
+      Log.e(TextInputMethodHandlerImpl.TAG, `getRunningProcessInformation error: ${JSON.stringify(err)}`);
+    }
+    return false;
   }
 
   getRequestReason() : inputMethod.RequestKeyboardReason {
