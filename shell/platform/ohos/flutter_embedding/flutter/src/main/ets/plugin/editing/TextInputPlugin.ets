@@ -335,30 +335,30 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
         this.registerPreviewTextCallbacks();
       }
       if (deviceInfo.sdkApiVersion >= INPUT_SUPPORT_API) { 
-        await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason()).then( async()=>{
-          let isDetached = false;
-          if(showKeyboard){
-          isDetached = await this.detachIfBackground();
-          }
-          if(isDetached) {
-            this.isInputMethodAttached = false;
-            this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
-          }else{
-            this.isInputMethodAttached = true;
-            this.cacheMethodCall();
-            this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
-          }
-        });
+         await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason()).then(async () => {
+            let isDetached = false;
+            if (showKeyboard) {
+              isDetached = await this.detachIfBackground();
+            }
+            if (isDetached) {
+              this.isInputMethodAttached = false;
+              this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
+            } else {
+              this.isInputMethodAttached = true;
+              this.cacheMethodCall();
+              this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
+            }
+          });
       } else {
-       await this.inputMethodController.attach(showKeyboard, this.textConfig).then( async ()=>{
+        await this.inputMethodController.attach(showKeyboard, this.textConfig).then(async () => {
           let isDetached = false;
-          if(showKeyboard){
+          if (showKeyboard) {
             isDetached = await this.detachIfBackground();
           }
-          if(isDetached) {
+          if (isDetached) {
             this.isInputMethodAttached = false;
             this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
-          }else{
+          } else {
             this.isInputMethodAttached = true;
             this.cacheMethodCall();
             this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
@@ -372,20 +372,27 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
   }
 
   private async detachIfBackground(): Promise<boolean> {
-      try {
-        const currentProcess = await appManager.getRunningProcessInformation();
-        if (currentProcess && currentProcess.length > 0 &&
-            currentProcess[0].state === appManager.ProcessState.STATE_FOREGROUND) {
-            try {
-                await this.inputMethodController.detach();
-                return true;
-              } catch (err) {
-                Log.e(TextInputMethodHandlerImpl.TAG, `detach error: ${JSON.stringify(err)}`);
-                return false;
-            }
-          }
-      } catch (err) {
-      Log.e(TextInputMethodHandlerImpl.TAG, `getRunningProcessInformation error: ${JSON.stringify(err)}`);
+    try {
+      const currentProcess = await appManager.getRunningProcessInformation();
+      if (
+        currentProcess &&
+        currentProcess.length > 0 &&
+        (currentProcess[0].state === appManager.ProcessState.STATE_FOREGROUND ||
+          currentProcess[0].state === appManager.ProcessState.STATE_BACKGROUND)
+      ) {
+        try {
+          await this.inputMethodController.detach();
+          return true;
+        } catch (err) {
+          Log.e(TextInputMethodHandlerImpl.TAG, `detach error: ${JSON.stringify(err)}`);
+          return false;
+        }
+      }
+    } catch (err) {
+      Log.e(
+        TextInputMethodHandlerImpl.TAG,
+        `getRunningProcessInformation error: ${JSON.stringify(err)}`,
+      );
     }
     return false;
   }
