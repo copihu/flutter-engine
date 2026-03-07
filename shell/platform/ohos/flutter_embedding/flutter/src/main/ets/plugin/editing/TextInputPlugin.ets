@@ -335,39 +335,32 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
         this.registerPreviewTextCallbacks();
       }
       if (deviceInfo.sdkApiVersion >= INPUT_SUPPORT_API) { 
-         await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason()).then(async () => {
-            let isDetached = false;
-            if (showKeyboard) {
-              isDetached = await this.detachIfBackground();
-            }
-            if (isDetached) {
-              this.isInputMethodAttached = false;
-              this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
-            } else {
-              this.isInputMethodAttached = true;
-              this.cacheMethodCall();
-              this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
-            }
-          });
+        await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason()).then(async () => {
+          await this.handleAttach(showKeyboard);
+        });
       } else {
         await this.inputMethodController.attach(showKeyboard, this.textConfig).then(async () => {
-          let isDetached = false;
-          if (showKeyboard) {
-            isDetached = await this.detachIfBackground();
-          }
-          if (isDetached) {
-            this.isInputMethodAttached = false;
-            this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
-          } else {
-            this.isInputMethodAttached = true;
-            this.cacheMethodCall();
-            this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
-          }
+          await this.handleAttach(showKeyboard);
         });
       }
     } catch (err) {
       Log.e(TextInputMethodHandlerImpl.TAG, "Failed to attach:" + JSON.stringify(err));
       this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
+    }
+  }
+
+  private async handleAttach(showKeyboard: boolean): Promise<void> {
+    let isDetached = false;
+    if (showKeyboard) {
+      isDetached = await this.detachIfBackground();
+    }
+    if (isDetached) {
+      this.isInputMethodAttached = false;
+      this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
+    } else {
+      this.isInputMethodAttached = true;
+      this.cacheMethodCall();
+      this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
     }
   }
 
