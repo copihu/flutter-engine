@@ -22,7 +22,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { PointerDeviceKind } from '../../embedding/ohos/OhosTouchProcessor';
 import deviceInfo from '@ohos.deviceInfo';
 import KeyEventChannel from '../../embedding/engine/systemchannels/KeyEventChannel';
-import { appManager } from '@kit.AbilityKit';
+import { appManager , bundleManager } from '@kit.AbilityKit';
 
 const INPUT_SUPPORT_API = 15;
 const PREIVEW_TEXT_SUPPORT_API = 17;
@@ -366,12 +366,15 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
 
   private async detachIfBackground(): Promise<boolean> {
     try {
-      const currentProcess = await appManager.getRunningProcessInformation();
+      let bundleFlags = bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION;
+      let bundleInfo: bundleManager.BundleInfo  = await bundleManager.getBundleInfoForSelf(bundleFlags);
+      const currentInfo = await appManager.getRunningProcessInformation();
+      let targetBundleName = bundleInfo?.name;
+      let currentProcess = currentInfo.find(info => info.bundleNames?.includes(targetBundleName));
       if (
         currentProcess &&
-        currentProcess.length > 0 &&
-        (currentProcess[0].state === appManager.ProcessState.STATE_FOREGROUND ||
-          currentProcess[0].state === appManager.ProcessState.STATE_BACKGROUND)
+        (currentProcess.state === appManager.ProcessState.STATE_FOREGROUND ||
+          currentProcess.state === appManager.ProcessState.STATE_BACKGROUND)
       ) {
         try {
           await this.inputMethodController.detach();
