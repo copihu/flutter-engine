@@ -377,7 +377,7 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
           currentProcess.state === appManager.ProcessState.STATE_BACKGROUND)
       ) {
         try {
-          await this.inputMethodController.detach();
+          await this.inputMethodController.hideTextInput();
           return true;
         } catch (err) {
           Log.e(TextInputMethodHandlerImpl.TAG, `detach error: ${JSON.stringify(err)}`);
