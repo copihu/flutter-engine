@@ -22,7 +22,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { PointerDeviceKind } from '../../embedding/ohos/OhosTouchProcessor';
 import deviceInfo from '@ohos.deviceInfo';
 import KeyEventChannel from '../../embedding/engine/systemchannels/KeyEventChannel';
-import { appManager , bundleManager } from '@kit.AbilityKit';
+import { appManager, bundleManager } from '@kit.AbilityKit';
 
 const INPUT_SUPPORT_API = 15;
 const PREIVEW_TEXT_SUPPORT_API = 17;
