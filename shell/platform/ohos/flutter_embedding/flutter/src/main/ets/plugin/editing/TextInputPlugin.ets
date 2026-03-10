@@ -22,6 +22,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { PointerDeviceKind } from '../../embedding/ohos/OhosTouchProcessor';
 import deviceInfo from '@ohos.deviceInfo';
 import KeyEventChannel from '../../embedding/engine/systemchannels/KeyEventChannel';
+import { appManager, bundleManager } from '@kit.AbilityKit';
 
 const INPUT_SUPPORT_API = 15;
 const PREIVEW_TEXT_SUPPORT_API = 17;
@@ -334,21 +335,58 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
         this.registerPreviewTextCallbacks();
       }
       if (deviceInfo.sdkApiVersion >= INPUT_SUPPORT_API) { 
-        await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason()).then(()=>{
-          this.isInputMethodAttached = true;
-          this.cacheMethodCall();
+        await this.inputMethodController.attach(showKeyboard, this.textConfig, this.getRequestReason()).then(async () => {
+          await this.handleAttach(showKeyboard);
         });
       } else {
-        await this.inputMethodController.attach(showKeyboard, this.textConfig).then(()=>{
-          this.isInputMethodAttached = true;
-          this.cacheMethodCall();
+        await this.inputMethodController.attach(showKeyboard, this.textConfig).then(async () => {
+          await this.handleAttach(showKeyboard);
         });
       }
-      this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
     } catch (err) {
       Log.e(TextInputMethodHandlerImpl.TAG, "Failed to attach:" + JSON.stringify(err));
       this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
     }
+  }
+
+  private async handleAttach(showKeyboard: boolean): Promise<void> {
+    let isDetached = false;
+    if (showKeyboard) {
+      isDetached = await this.detachIfBackground();
+    }
+    if (isDetached) {
+      this.isInputMethodAttached = false;
+      this.keyboardStatus = inputMethod.KeyboardStatus.NONE;
+    } else {
+      this.isInputMethodAttached = true;
+      this.cacheMethodCall();
+      this.keyboardStatus = inputMethod.KeyboardStatus.SHOW;
+    }
+  }
+
+  private async detachIfBackground(): Promise<boolean> {
+    try {
+      const bundleFlags = bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION;
+      const bundleInfo: bundleManager.BundleInfo  = await bundleManager.getBundleInfoForSelf(bundleFlags);
+      const currentInfo = await appManager.getRunningProcessInformation();
+      const targetBundleName = bundleInfo?.name;
+      const currentProcess = currentInfo.find(info => info.bundleNames?.includes(targetBundleName));
+      //STATE_FOREGROUND 代表进程处于前台，界面获焦并显示时状态为STATE_ACTIVE，参考：https://developer.huawei.com/consumer/cn/doc/harmonyos-references/js-apis-app-ability-appmanager#processstate10
+      if (
+        currentProcess &&
+        (currentProcess.state === appManager.ProcessState.STATE_FOREGROUND ||
+          currentProcess.state === appManager.ProcessState.STATE_BACKGROUND)
+      ) {
+          await this.inputMethodController.hideTextInput();
+          return true;
+      }
+    } catch (err) {
+      Log.e(
+        TextInputMethodHandlerImpl.TAG,
+        `detachIfBackground error: ${JSON.stringify(err)}`,
+      );
+    }
+    return false;
   }
 
   getRequestReason() : inputMethod.RequestKeyboardReason {
