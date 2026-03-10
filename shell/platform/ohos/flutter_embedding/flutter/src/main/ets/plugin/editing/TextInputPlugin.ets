@@ -366,28 +366,24 @@ class TextInputMethodHandlerImpl implements TextInputMethodHandler {
 
   private async detachIfBackground(): Promise<boolean> {
     try {
-      let bundleFlags = bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION;
-      let bundleInfo: bundleManager.BundleInfo  = await bundleManager.getBundleInfoForSelf(bundleFlags);
+      const bundleFlags = bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION;
+      const bundleInfo: bundleManager.BundleInfo  = await bundleManager.getBundleInfoForSelf(bundleFlags);
       const currentInfo = await appManager.getRunningProcessInformation();
-      let targetBundleName = bundleInfo?.name;
-      let currentProcess = currentInfo.find(info => info.bundleNames?.includes(targetBundleName));
+      const targetBundleName = bundleInfo?.name;
+      const currentProcess = currentInfo.find(info => info.bundleNames?.includes(targetBundleName));
+      //STATE_FOREGROUND 代表进程处于前台，界面获焦并显示时状态为STATE_ACTIVE，参考：https://developer.huawei.com/consumer/cn/doc/harmonyos-references/js-apis-app-ability-appmanager#processstate10
       if (
         currentProcess &&
         (currentProcess.state === appManager.ProcessState.STATE_FOREGROUND ||
           currentProcess.state === appManager.ProcessState.STATE_BACKGROUND)
       ) {
-        try {
           await this.inputMethodController.hideTextInput();
           return true;
-        } catch (err) {
-          Log.e(TextInputMethodHandlerImpl.TAG, `detach error: ${JSON.stringify(err)}`);
-          return false;
-        }
       }
     } catch (err) {
       Log.e(
         TextInputMethodHandlerImpl.TAG,
-        `getRunningProcessInformation error: ${JSON.stringify(err)}`,
+        `detachIfBackground error: ${JSON.stringify(err)}`,
       );
     }
     return false;
