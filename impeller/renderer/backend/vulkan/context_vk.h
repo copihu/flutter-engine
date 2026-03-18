@@ -180,6 +180,10 @@ class ContextVK final : public Context,
   /// disabled, even if the device is capable of supporting it.
   bool GetShouldDisableSurfaceControlSwapchain() const;
 
+  bool IsPreload() const { return is_preload_; }
+
+  void SetIsPreload(bool is_preload) { is_preload_ = is_preload; }
+
  private:
   struct DeviceHolderImpl : public DeviceHolderVK {
     // |DeviceHolder|
@@ -213,6 +217,7 @@ class ContextVK final : public Context,
   std::shared_ptr<DescriptorPoolRecyclerVK> descriptor_pool_recycler_;
   std::shared_ptr<CommandQueue> command_queue_vk_;
   bool should_disable_surface_control_ = false;
+  bool is_preload_ = false;
 
   const uint64_t hash_;
 
