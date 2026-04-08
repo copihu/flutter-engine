@@ -10,9 +10,9 @@
 #include <mutex>
 #include "flutter/fml/file.h"
 #include "flutter/fml/mapping.h"
+#include "flutter/fml/platform/ohos/dynamic_library_loader.h"
 #include "flutter/fml/task_runner.h"
 #include "flutter/lib/ui/window/platform_message.h"
-#include "flutter/fml/platform/ohos/dynamic_library_loader.h"
 #include "napi/native_api.h"
 
 // class for all c++ to call js function
@@ -70,12 +70,13 @@ class PlatformViewOHOSNapi {
   void FlutterViewOnTouchEvent(std::shared_ptr<std::string[]> touchPacketString,
                                int size);
 
-  void FlutterViewOnMouseEvent(const std::shared_ptr<std::string[]>& mousePacketString,
-                               const int& size);
+  void FlutterViewOnMouseEvent(
+      const std::shared_ptr<std::string[]>& mousePacketString,
+      const int& size);
   void FlutterViewOnAxisEvent(
       const std::shared_ptr<std::string[]>& axisPacketString,
       const int& size);
-                               
+
   /**
    * accessibility-relevant interfaces
    */
@@ -201,6 +202,8 @@ class PlatformViewOHOSNapi {
   static napi_value nativeEnableFrameCache(napi_env env,
                                            napi_callback_info info);
 
+  static napi_value nativeSetPipVisible(napi_env env, napi_callback_info info);
+
   // Surface相关，XComponent调用
   static void SurfaceCreated(int64_t shell_holder,
                              void* window,
@@ -278,13 +281,12 @@ class PlatformViewOHOSNapi {
   static napi_value nativeSetDVsyncSwitch(napi_env env,
                                           napi_callback_info info);
   static napi_value nativeSetQosOnLowMemory(napi_env env,
-                                      napi_callback_info info);
+                                            napi_callback_info info);
 
   static napi_value nativeAnimationVoting(napi_env env,
                                           napi_callback_info info);
 
-  static napi_value nativeVideoVoting(napi_env env,
-                                      napi_callback_info info);
+  static napi_value nativeVideoVoting(napi_env env, napi_callback_info info);
 
   static napi_value nativePrefetchFramesCfg(napi_env env,
                                             napi_callback_info info);
@@ -303,7 +305,8 @@ class PlatformViewOHOSNapi {
   fml::RefPtr<fml::TaskRunner> platform_task_runner_;
   static int64_t napi_shell_holder_id_;
 
-  // Dynamic library loader for OH_AbilityRuntime_ApplicationContextNotifyPageChanged
+  // Dynamic library loader for
+  // OH_AbilityRuntime_ApplicationContextNotifyPageChanged
   static std::once_flag notify_page_changed_init_flag_;
   static std::unique_ptr<DynamicLibraryLoader> ability_runtime_loader_;
   using NotifyPageChangedFunc = int32_t (*)(const char*, int32_t, int32_t);

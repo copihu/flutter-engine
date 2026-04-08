@@ -36,6 +36,7 @@ import SettingsChannel from './systemchannels/SettingsChannel';
 import PlatformViewsController from '../../plugin/platform/PlatformViewsController';
 import { FlutterRenderer } from './renderer/FlutterRenderer';
 import NativeVsyncChannel from './systemchannels/NativeVsyncChannel';
+import PiPVisibilityBridge from '../ohos/PiPVisibilityBridge';
 
 const TAG = "FlutterEngine";
 
@@ -67,6 +68,10 @@ export default class FlutterEngine implements EngineLifecycleListener {
   private settingsChannel: SettingsChannel | null = null;
   private platformViewsController: PlatformViewsController;
   private nativeVsyncChannel: NativeVsyncChannel | null = null;
+  private pipContext: common.Context | null = null;
+  private readonly pipVisibilityListener = (visible: boolean): void => {
+    this.flutterNapi?.setPipVisible(visible);
+  };
 
   /**
    * 需要初始化的工作：
@@ -136,6 +141,8 @@ export default class FlutterEngine implements EngineLifecycleListener {
     this.pluginRegistry =
       new FlutterEngineConnectionRegistry(context.getApplicationContext(), this, this.flutterLoader);
     this.localizationPlugin.sendLocaleToFlutter();
+    this.pipContext = context;
+    PiPVisibilityBridge.getInstance().register(context, this.pipVisibilityListener);
     Log.d(TAG, "Call init finished.")
   }
 
@@ -262,6 +269,11 @@ export default class FlutterEngine implements EngineLifecycleListener {
 
   destroy(): void {
     Log.d(TAG, "Destroying.");
+    if (this.pipContext != null) {
+      this.flutterNapi?.setPipVisible(false);
+      PiPVisibilityBridge.getInstance().unregister(this.pipContext, this.pipVisibilityListener);
+      this.pipContext = null;
+    }
     this.engineLifecycleListeners.forEach(listener => listener.onEngineWillDestroy())
     this.flutterNapi.removeEngineLifecycleListener(this);
     this.pluginRegistry?.detachFromAbility();
