@@ -111,6 +111,7 @@ OHOSImageGenerator::OHOSImageGenerator(OH_ImageSourceNative* image_source,
 OHOSImageGenerator::~OHOSImageGenerator() {
   if (image_source_) {
     OH_ImageSourceNative_Release(image_source_);
+    image_source_ = nullptr;
   }
   for (const auto& kv : cached_pixelmaps_) {
     if (kv.second) {
@@ -186,12 +187,12 @@ bool OHOSImageGenerator::GetPixels(const SkImageInfo& info,
     if ((int)image_pixelmap->width_ != info.width() ||
         (int)image_pixelmap->height_ != info.height()) {
       // this cannot happen.
-      image_pixelmap = nullptr;
       FML_LOG(WARNING) << "get changed size:"
                        << std::to_string(image_pixelmap->width_) << "*"
                        << std::to_string(image_pixelmap->height_) << "->"
                        << std::to_string(info.width()) << "*"
                        << std::to_string(info.height());
+      image_pixelmap = nullptr;
     }
   }
 
@@ -291,6 +292,8 @@ OHOSImageGenerator::CreatePixelMap(int width, int height, int frame_index) {
   // This could be time-consuming.
   err_code =
       OH_ImageSourceNative_CreatePixelmap(image_source_, opts, &pixelmap);
+  OH_DecodingOptions_Release(opts);
+
   if (pixelmap && err_code == IMAGE_SUCCESS) {
     auto image_pixelmap = std::make_shared<PixelMapOHOS>(pixelmap);
     FML_LOG(INFO) << "Create Pixelmap size:"
