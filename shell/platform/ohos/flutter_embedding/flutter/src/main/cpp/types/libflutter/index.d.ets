@@ -165,6 +165,8 @@ export const nativeNotifyTextureResizing: (nativeShellHolderId: number, textureI
 
 export const nativeEnableFrameCache: (nativeShellHolderId: number, enable: boolean) => void;
 
+export const nativeSetPipVisible: (nativeShellHolderId: number, visible: boolean) => void;
+
 export const nativeLookupCallbackInformation: (callback: FlutterCallbackInformation, handler: number) => number;
 
 export const nativeUnicodeIsEmoji: (code: number) => number;

@@ -322,7 +322,6 @@ class FlutterAbilityAndEntryDelegate implements ExclusiveAppComponent<UIAbility>
   }
 
   onWindowStageDestroy() {
-
   }
 
   onWindowStageChanged(stageEventType: window.WindowStageEventType) {
