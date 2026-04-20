@@ -826,15 +826,7 @@ void OHOSExternalTexture::DefaultOnFrameAvailableWithLock(void* native_image_ptr
     FML_LOG(INFO) << "native_image_source is released";
     return;
   }
-  OH_NativeImage* native_image = (OH_NativeImage*)native_image_ptr;
-  OHNativeWindowBuffer* buffer = nullptr;
-  int fence_fd = -1;
-  int ret = OH_NativeImage_AcquireNativeWindowBuffer(native_image, &buffer,
-                                                     &fence_fd);
-  if (buffer != nullptr && ret == 0) {
-    FML_LOG(INFO) << "direct release one frame: no consumer " << buffer;
-    ReleaseWindowBuffer(native_image, buffer, &fence_fd);
-  }
+  DefaultOnFrameAvailable(native_image_ptr);
 }
 
 void OHOSExternalTexture::DefaultOnFrameAvailable(void* native_image_ptr) {
