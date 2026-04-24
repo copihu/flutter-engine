@@ -79,7 +79,7 @@ export class DartMessenger implements BinaryMessenger, PlatformMessageHandler {
     this.messageHandlers.set(channel, new HandlerInfo(handler, dartMessengerTaskQueue, ...args));
   }
 
-  send(channel: String, message: ArrayBuffer, callback?: BinaryReply): void {
+  send(channel: String, message: ArrayBuffer | null, callback?: BinaryReply): void {
     Log.d(TAG, "Sending message over channel '" + channel + "'");
     let traceId: number = TraceSection.begin("DartMessenger#send on " + channel);
     try {
