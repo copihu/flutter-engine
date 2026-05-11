@@ -47,7 +47,9 @@ static TextureDescriptor CreateTextureDescriptorFromNativeWindowBuffer(
   int ret = OH_NativeBuffer_FromNativeWindowBuffer(native_window_buffer,
                                                    &native_buffer);
   if (ret != 0) {
-    FML_LOG(ERROR) << "OHOSExternalTextureGL get OH_NativeBuffer error:" << ret;
+    FML_LOG(ERROR)
+        << "OHBTextureSourceVK: OH_NativeBuffer_FromNativeWindowBuffer failed: "
+        << ret;
     return descriptor;
   }
   OH_NativeBuffer_GetConfig(native_buffer, &nativebuffer_config);
@@ -110,7 +112,7 @@ static vk::UniqueImage CreateVkImage(
   return std::move(image_result.value);
 }
 
-static vk::UniqueDeviceMemory AllocateDeviceMemorty(
+static vk::UniqueDeviceMemory AllocateDeviceMemory(
     const std::shared_ptr<ContextVK>& context,
     const vk::Image& image,
     OH_NativeBuffer* native_buffer,
@@ -231,7 +233,24 @@ OHBTextureSourceVK::OHBTextureSourceVK(
   int ret = OH_NativeBuffer_FromNativeWindowBuffer(native_window_buffer,
                                                    &native_buffer);
   if (ret != 0 || native_buffer == nullptr) {
-    FML_LOG(ERROR) << "OHOSExternalTextureGL get OH_NativeBuffer error:" << ret;
+    FML_LOG(ERROR)
+        << "OHBTextureSourceVK: OH_NativeBuffer_FromNativeWindowBuffer failed: "
+        << ret;
+    return;
+  }
+
+  // Sanity-check the native buffer can be sampled by the GPU before we ask
+  // Vulkan to import it. Without `NATIVEBUFFER_USAGE_HW_TEXTURE` the import
+  // is guaranteed to fail at `vkBindImageMemory` time, which is much harder
+  // to diagnose than the early bail below.
+  OH_NativeBuffer_Config sanity_config;
+  OH_NativeBuffer_GetConfig(native_buffer, &sanity_config);
+  if ((sanity_config.usage & NATIVEBUFFER_USAGE_HW_TEXTURE) == 0) {
+    FML_LOG(ERROR) << "OHBTextureSourceVK: native buffer usage 0x" << std::hex
+                   << sanity_config.usage << std::dec
+                   << " missing NATIVEBUFFER_USAGE_HW_TEXTURE (size "
+                   << sanity_config.width << "x" << sanity_config.height
+                   << ", fmt " << sanity_config.format << ")";
     return;
   }
 
@@ -239,7 +258,11 @@ OHBTextureSourceVK::OHBTextureSourceVK(
   auto get_ret =
       device.getNativeBufferPropertiesOHOS(native_buffer, &onb_props.get());
   if (get_ret != vk::Result::eSuccess) {
-    FML_LOG(ERROR) << "getNativeBufferPropertiesOHOS faile " << int(get_ret);
+    FML_LOG(ERROR)
+        << "OHBTextureSourceVK: getNativeBufferPropertiesOHOS failed: "
+        << int(get_ret) << " (size " << sanity_config.width << "x"
+        << sanity_config.height << ", fmt " << sanity_config.format
+        << ", usage 0x" << std::hex << sanity_config.usage << std::dec << ")";
     return;
   }
 
@@ -251,20 +274,23 @@ OHBTextureSourceVK::OHBTextureSourceVK(
                 << onb_props.get().allocationSize;
   auto image = CreateVkImage(device, native_buffer, onb_format);
   if (!image) {
-    FML_LOG(ERROR) << "create vkimage faile";
+    FML_LOG(ERROR) << "OHBTextureSourceVK: CreateVkImage failed";
     return;
   }
 
-  auto device_memory = AllocateDeviceMemorty(context, image_.get(),
-                                             native_buffer, onb_props.get());
+  // NOTE: pass the *local* `image` here, not the still-empty member
+  // `image_`. We only move into `image_` once everything below succeeds.
+  auto device_memory = AllocateDeviceMemory(context, image.get(),
+                                            native_buffer, onb_props.get());
   if (!device_memory) {
-    FML_LOG(ERROR) << "allocateDeviceMemorty failed";
+    FML_LOG(ERROR) << "OHBTextureSourceVK: AllocateDeviceMemory failed";
     return;
   }
 
   auto bind_ret = device.bindImageMemory(image.get(), device_memory.get(), 0);
   if (bind_ret != vk::Result::eSuccess) {
-    FML_LOG(ERROR) << "bindImageMemory failed " << int(bind_ret);
+    FML_LOG(ERROR) << "OHBTextureSourceVK: bindImageMemory failed "
+                   << int(bind_ret);
     return;
   }
 
