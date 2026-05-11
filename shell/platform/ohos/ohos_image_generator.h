@@ -27,6 +27,49 @@ const int IMAGE_MAX_CACHE_SIZE = 1024 * 1024 * 1024;  // 1GB
 namespace flutter {
 
 class OHOSImageGenerator : public ImageGenerator {
+ public:
+  /// @brief  Lifetime-managed wrapper around an `OH_PixelmapNative*` produced
+  ///         by the platform image source. Exposed publicly only so the
+  ///         external-texture helpers defined in the matching `.cpp` file
+  ///         (anonymous namespace, hence no direct `friend` possible) can
+  ///         hold strong references to a decoded pixelmap. Treat the layout
+  ///         of this struct as an implementation detail — header consumers
+  ///         outside `ohos_image_generator.cpp` must NOT touch its fields.
+  struct PixelMapOHOS {
+    OH_PixelmapNative* pixelmap_ = nullptr;
+    uint32_t width_ = 0;
+    uint32_t height_ = 0;
+    uint32_t row_stride_ = 0;
+    int32_t pixel_format_ = 0;
+    /// Allocator the pixelmap was actually created with. Only
+    /// `IMAGE_ALLOCATOR_TYPE_DMA` indicates the backing memory lives in a
+    /// SurfaceBuffer that can be imported directly by the GPU; any other
+    /// value means callers must fall back to `ReadPixels`. The
+    /// `IMAGE_ALLOCATOR_TYPE_AUTO` value is used as the "unknown / legacy
+    /// path" sentinel and is never reported by the DMA-aware code path.
+    IMAGE_ALLOCATOR_TYPE allocator_type_ = IMAGE_ALLOCATOR_TYPE_AUTO;
+
+    PixelMapOHOS(OH_PixelmapNative* pixelmap,
+                 IMAGE_ALLOCATOR_TYPE allocator_type);
+
+    ~PixelMapOHOS() {
+      if (pixelmap_) {
+        OH_PixelmapNative_Release(pixelmap_);
+      }
+    }
+
+    bool IsValid() const {
+      return pixelmap_ != nullptr && width_ != 0 && height_ != 0;
+    }
+
+    Image_ErrorCode ReadPixels(uint8_t* dst_buffer,
+                               uint32_t buffer_size,
+                               uint32_t row_stride);
+
+    PixelMapOHOS(const PixelMapOHOS&) = delete;
+    PixelMapOHOS& operator=(const PixelMapOHOS&) = delete;
+  };
+
  private:
   explicit OHOSImageGenerator(OH_ImageSourceNative* image_source,
                               const sk_sp<SkData>& data);
@@ -50,6 +93,11 @@ class OHOSImageGenerator : public ImageGenerator {
                  size_t row_bytes,
                  unsigned int frame_index,
                  std::optional<unsigned int> prior_frame) override;
+
+  std::unique_ptr<ExternalTextureSource> CreateExternalTextureSource(
+      const SkISize& decode_dimensions,
+      unsigned int frame_index,
+      std::optional<unsigned int> prior_frame) override;
 
   static std::shared_ptr<ImageGenerator> MakeFromData(sk_sp<SkData> data);
 
@@ -77,38 +125,12 @@ class OHOSImageGenerator : public ImageGenerator {
   // 最大全局缓存大小
   static constexpr size_t kMaxGlobalCacheSize = IMAGE_MAX_CACHE_SIZE;
 
-  struct PixelMapOHOS {
-    OH_PixelmapNative* pixelmap_ = nullptr;
-    uint32_t width_ = 0;
-    uint32_t height_ = 0;
-    uint32_t row_stride_ = 0;
-    int32_t pixel_format_ = 0;
-
-    explicit PixelMapOHOS(OH_PixelmapNative* pixelmap);
-
-    ~PixelMapOHOS() {
-      if (pixelmap_) {
-        OH_PixelmapNative_Release(pixelmap_);
-      }
-    };
-
-    bool IsValid() {
-      return pixelmap_ != nullptr && width_ != 0 && height_ != 0;
-    };
-
-    Image_ErrorCode ReadPixels(uint8_t* dst_buffer,
-                               uint32_t buffer_size,
-                               uint32_t row_stride);
-
-    PixelMapOHOS(const PixelMapOHOS&) = delete;
-    PixelMapOHOS& operator=(const PixelMapOHOS&) = delete;
-  };
-
   std::map<uint32_t, std::shared_ptr<PixelMapOHOS>> cached_pixelmaps_;
 
   std::shared_ptr<PixelMapOHOS> CreatePixelMap(int width,
                                                int height,
-                                               int frame_index);
+                                               int frame_index,
+                                               bool prefer_dma = false);
 
   bool IsValidImageData();
 

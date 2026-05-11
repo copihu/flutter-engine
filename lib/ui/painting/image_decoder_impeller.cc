@@ -4,8 +4,10 @@
 
 #include "flutter/lib/ui/painting/image_decoder_impeller.h"
 
+#include <algorithm>
 #include <memory>
 
+#include "flutter/fml/build_config.h"
 #include "flutter/fml/closure.h"
 #include "flutter/fml/make_copyable.h"
 #include "flutter/fml/trace_event.h"
@@ -13,6 +15,9 @@
 #include "flutter/impeller/display_list/dl_image_impeller.h"
 #include "flutter/impeller/renderer/command_buffer.h"
 #include "flutter/impeller/renderer/context.h"
+#if defined(FML_OS_OHOS)
+#include "flutter/lib/ui/painting/image_generator.h"
+#endif  // FML_OS_OHOS
 #include "impeller/base/strings.h"
 #include "impeller/core/device_buffer.h"
 #include "impeller/core/formats.h"
@@ -544,6 +549,58 @@ void ImageDecoderImpeller::Decode(fml::RefPtr<ImageDescriptor> descriptor,
           result(nullptr, "No Impeller context is available");
           return;
         }
+
+#if defined(FML_OS_OHOS)
+        // OHOS-only zero-copy fast-path: ask the descriptor whether it
+        // can hand us a GPU-resident texture wrapping platform-owned
+        // memory (e.g. an OHOS DMA buffer produced by the system image
+        // decoder). Only single-frame Vulkan decodes are eligible today;
+        // any failure silently falls through to the regular decompress +
+        // upload path below.
+        //
+        // Wide-gamut / non-sRGB images are excluded: the fast path
+        // bypasses `DecompressTexture`'s color-space conversion, so
+        // feeding a P3 / Display-P3 buffer directly into the renderer
+        // would produce visibly different colors from the CPU path.
+        if (raw_descriptor->is_compressed() &&
+            context->GetBackendType() ==
+                impeller::Context::BackendType::kVulkan &&
+            !IsWideGamut(raw_descriptor->image_info().colorSpace())) {
+          // Apply the GPU max-texture clamp *before* asking the platform
+          // decoder; otherwise an over-sized request would be decoded
+          // into a DMA pixelmap that the Vulkan backend cannot import,
+          // wasting a full decode just to fall back.
+          const auto fast_max_size =
+              context->GetResourceAllocator()->GetMaxTextureSizeSupported();
+          const SkISize fast_target_size = {
+              std::min(static_cast<int32_t>(fast_max_size.width),
+                       target_size.width()),
+              std::min(static_cast<int32_t>(fast_max_size.height),
+                       target_size.height())};
+          SkISize decode_dimensions =
+              raw_descriptor->image_info().dimensions();
+          if (raw_descriptor->should_resize(fast_target_size.width(),
+                                            fast_target_size.height())) {
+            const SkISize source_dimensions = decode_dimensions;
+            decode_dimensions = raw_descriptor->get_scaled_dimensions(
+                std::max(static_cast<float>(fast_target_size.width()) /
+                             source_dimensions.width(),
+                         static_cast<float>(fast_target_size.height()) /
+                             source_dimensions.height()));
+          }
+          if (auto external_source =
+                  raw_descriptor->CreateExternalTextureSource(
+                      decode_dimensions)) {
+            if (auto texture =
+                    external_source->CreateImpellerTexture(context)) {
+              result(impeller::DlImageImpeller::Make(std::move(texture)),
+                     std::string());
+              return;
+            }
+          }
+        }
+#endif  // FML_OS_OHOS
+
         auto max_size_supported =
             context->GetResourceAllocator()->GetMaxTextureSizeSupported();
 

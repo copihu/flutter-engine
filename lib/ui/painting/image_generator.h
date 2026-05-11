@@ -6,6 +6,7 @@
 #define FLUTTER_LIB_UI_PAINTING_IMAGE_GENERATOR_H_
 
 #include <optional>
+#include "flutter/fml/build_config.h"
 #include "flutter/fml/macros.h"
 #include "third_party/skia/include/codec/SkCodec.h"
 #include "third_party/skia/include/codec/SkCodecAnimation.h"
@@ -15,7 +16,43 @@
 #include "third_party/skia/include/core/SkImageInfo.h"
 #include "third_party/skia/include/core/SkSize.h"
 
+#if defined(FML_OS_OHOS) && IMPELLER_SUPPORTS_RENDERING
+#include <memory>
+namespace impeller {
+class Context;
+class Texture;
+}  // namespace impeller
+#endif  // FML_OS_OHOS && IMPELLER_SUPPORTS_RENDERING
+
 namespace flutter {
+
+#if defined(FML_OS_OHOS) && IMPELLER_SUPPORTS_RENDERING
+/// @brief  OHOS-only optional hook that lets an `ImageGenerator` bypass the
+///         normal "decompress to CPU memory then upload to GPU" path and
+///         return a GPU-resident texture wrapping memory that the platform
+///         already owns (e.g. a DMA-backed buffer produced by the OHOS
+///         system image decoder). Defined only on OHOS so non-OHOS builds
+///         see no public API change.
+class ExternalTextureSource {
+ public:
+  virtual ~ExternalTextureSource() = default;
+
+  /// @brief  Materialize the platform-owned memory as an Impeller texture
+  ///         that shares the lifetime of the underlying handle.
+  /// @param  context  The Impeller context that will own the resulting
+  ///                  texture. Implementations are responsible for
+  ///                  verifying that the backend (e.g. Vulkan) can import
+  ///                  the underlying memory before returning a non-null
+  ///                  result.
+  /// @return A texture wrapping the platform handle on success, or
+  ///         `nullptr` if the import failed and the caller should fall
+  ///         back to the regular decode path.
+  virtual std::shared_ptr<impeller::Texture> CreateImpellerTexture(
+      const std::shared_ptr<impeller::Context>& context) {
+    return nullptr;
+  }
+};
+#endif  // FML_OS_OHOS && IMPELLER_SUPPORTS_RENDERING
 
 /// @brief  The minimal interface necessary for defining a decoder that can be
 ///         used for both single and multi-frame image decoding. Image
@@ -134,6 +171,27 @@ class ImageGenerator {
       size_t row_bytes,
       unsigned int frame_index = 0,
       std::optional<unsigned int> prior_frame = std::nullopt) = 0;
+
+#if defined(FML_OS_OHOS) && IMPELLER_SUPPORTS_RENDERING
+  /// @brief      OHOS-only optional fast-path that lets the generator hand
+  ///             back a GPU-resident texture without ever materializing the
+  ///             decoded pixels in CPU memory. The default returns
+  ///             `nullptr`; callers must then fall back to `GetPixels`.
+  /// @param[in]  decode_dimensions  The size at which the decoder should
+  ///                                produce the image. Implementations are
+  ///                                free to round up to the nearest size
+  ///                                that the underlying decoder supports.
+  /// @param[in]  frame_index        Which frame to decode (animated images).
+  /// @param[in]  prior_frame        Previously decoded frame to blend with.
+  ///                                Most fast-paths refuse non-empty values
+  ///                                and fall back.
+  virtual std::unique_ptr<ExternalTextureSource> CreateExternalTextureSource(
+      const SkISize& decode_dimensions,
+      unsigned int frame_index = 0,
+      std::optional<unsigned int> prior_frame = std::nullopt) {
+    return nullptr;
+  }
+#endif  // FML_OS_OHOS && IMPELLER_SUPPORTS_RENDERING
 
   /// @brief   Creates an `SkImage` based on the current `ImageInfo` of this
   ///          `ImageGenerator`.
