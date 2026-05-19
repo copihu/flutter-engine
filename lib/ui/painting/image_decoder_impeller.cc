@@ -39,13 +39,12 @@ namespace flutter {
 
 #ifdef FML_OS_OHOS
 // [an optimization method]
-// By default, Android uses Skia rendering and OHOS platform uses Impeller rendering.
-// Whether on Android or OHOS platforms, in debug mode, rendering overrized images
-// by Impeller will take a long time.
-// But in release mode, the time for rendering on Android is short.
-// Anyway, it is an optimization method that OHOS platform can
-// use the pixelmap interface of the SDK
-// to scale overrized images and accelerate rendering.
+// By default, Android uses Skia rendering and OHOS platform uses Impeller
+// rendering. Whether on Android or OHOS platforms, in debug mode, rendering
+// overrized images by Impeller will take a long time. But in release mode, the
+// time for rendering on Android is short. Anyway, it is an optimization method
+// that OHOS platform can use the pixelmap interface of the SDK to scale
+// overrized images and accelerate rendering.
 static constexpr bool kNotScalePixels = true;
 #else
 static constexpr bool kNotScalePixels = false;
@@ -142,9 +141,9 @@ DecompressResult ImageDecoderImpeller::DecompressTexture(
   }
 
   target_size.set(std::min(static_cast<int32_t>(max_texture_size.width),
-                          target_size.width()),
+                           target_size.width()),
                   std::min(static_cast<int32_t>(max_texture_size.height),
-                          target_size.height()));
+                           target_size.height()));
 
   const SkISize source_size = descriptor->image_info().dimensions();
   auto decode_size = source_size;
@@ -537,100 +536,98 @@ void ImageDecoderImpeller::Decode(fml::RefPtr<ImageDescriptor> descriptor,
     });
   };
 
-  concurrent_task_runner_->PostTask(
-      [raw_descriptor,                                            //
-       context = context_.get(),                                  //
-       target_size = SkISize::Make(target_width, target_height),  //
-       io_runner = runners_.GetIOTaskRunner(),                    //
-       result,
-       supports_wide_gamut = supports_wide_gamut_,  //
-       gpu_disabled_switch = gpu_disabled_switch_]() {
-        if (!context) {
-          result(nullptr, "No Impeller context is available");
-          return;
-        }
+  concurrent_task_runner_->PostTask([raw_descriptor,            //
+                                     context = context_.get(),  //
+                                     target_size = SkISize::Make(
+                                         target_width, target_height),        //
+                                     io_runner = runners_.GetIOTaskRunner(),  //
+                                     result,
+                                     supports_wide_gamut =
+                                         supports_wide_gamut_,  //
+                                     gpu_disabled_switch =
+                                         gpu_disabled_switch_]() {
+    if (!context) {
+      result(nullptr, "No Impeller context is available");
+      return;
+    }
 
 #if defined(FML_OS_OHOS)
-        // OHOS-only zero-copy fast-path: ask the descriptor whether it
-        // can hand us a GPU-resident texture wrapping platform-owned
-        // memory (e.g. an OHOS DMA buffer produced by the system image
-        // decoder). Only single-frame Vulkan decodes are eligible today;
-        // any failure silently falls through to the regular decompress +
-        // upload path below.
-        //
-        // Wide-gamut / non-sRGB images are excluded: the fast path
-        // bypasses `DecompressTexture`'s color-space conversion, so
-        // feeding a P3 / Display-P3 buffer directly into the renderer
-        // would produce visibly different colors from the CPU path.
-        if (raw_descriptor->is_compressed() &&
-            context->GetBackendType() ==
-                impeller::Context::BackendType::kVulkan &&
-            !IsWideGamut(raw_descriptor->image_info().colorSpace())) {
-          // Apply the GPU max-texture clamp *before* asking the platform
-          // decoder; otherwise an over-sized request would be decoded
-          // into a DMA pixelmap that the Vulkan backend cannot import,
-          // wasting a full decode just to fall back.
-          const auto fast_max_size =
-              context->GetResourceAllocator()->GetMaxTextureSizeSupported();
-          const SkISize fast_target_size = {
-              std::min(static_cast<int32_t>(fast_max_size.width),
-                       target_size.width()),
-              std::min(static_cast<int32_t>(fast_max_size.height),
-                       target_size.height())};
-          SkISize decode_dimensions =
-              raw_descriptor->image_info().dimensions();
-          if (raw_descriptor->should_resize(fast_target_size.width(),
-                                            fast_target_size.height())) {
-            const SkISize source_dimensions = decode_dimensions;
-            decode_dimensions = raw_descriptor->get_scaled_dimensions(
-                std::max(static_cast<float>(fast_target_size.width()) /
-                             source_dimensions.width(),
-                         static_cast<float>(fast_target_size.height()) /
-                             source_dimensions.height()));
-          }
-          if (auto external_source =
-                  raw_descriptor->CreateExternalTextureSource(
-                      decode_dimensions)) {
-            if (auto texture =
-                    external_source->CreateImpellerTexture(context)) {
-              result(impeller::DlImageImpeller::Make(std::move(texture)),
-                     std::string());
-              return;
-            }
-          }
-        }
-#endif  // FML_OS_OHOS
-
-        auto max_size_supported =
-            context->GetResourceAllocator()->GetMaxTextureSizeSupported();
-
-        // Always decompress on the concurrent runner.
-        auto bitmap_result = DecompressTexture(
-            raw_descriptor, target_size, max_size_supported,
-            supports_wide_gamut, context->GetResourceAllocator());
-        if (!bitmap_result.device_buffer) {
-          result(nullptr, bitmap_result.decode_error);
+    // OHOS-only zero-copy fast-path: ask the descriptor whether it
+    // can hand us a GPU-resident texture wrapping platform-owned
+    // memory (e.g. an OHOS DMA buffer produced by the system image
+    // decoder). Only single-frame Vulkan decodes are eligible today;
+    // any failure silently falls through to the regular decompress +
+    // upload path below.
+    //
+    // Wide-gamut / non-sRGB images are excluded: the fast path
+    // bypasses `DecompressTexture`'s color-space conversion, so
+    // feeding a P3 / Display-P3 buffer directly into the renderer
+    // would produce visibly different colors from the CPU path.
+    if (raw_descriptor->is_compressed() &&
+        context->GetBackendType() == impeller::Context::BackendType::kVulkan &&
+        !IsWideGamut(raw_descriptor->image_info().colorSpace())) {
+      // Apply the GPU max-texture clamp *before* asking the platform
+      // decoder; otherwise an over-sized request would be decoded
+      // into a DMA pixelmap that the Vulkan backend cannot import,
+      // wasting a full decode just to fall back.
+      const auto fast_max_size =
+          context->GetResourceAllocator()->GetMaxTextureSizeSupported();
+      const SkISize fast_target_size = {
+          std::min(static_cast<int32_t>(fast_max_size.width),
+                   target_size.width()),
+          std::min(static_cast<int32_t>(fast_max_size.height),
+                   target_size.height())};
+      SkISize decode_dimensions = raw_descriptor->image_info().dimensions();
+      if (raw_descriptor->should_resize(fast_target_size.width(),
+                                        fast_target_size.height())) {
+        const SkISize source_dimensions = decode_dimensions;
+        decode_dimensions = raw_descriptor->get_scaled_dimensions(
+            std::max(static_cast<float>(fast_target_size.width()) /
+                         source_dimensions.width(),
+                     static_cast<float>(fast_target_size.height()) /
+                         source_dimensions.height()));
+      }
+      if (auto external_source =
+              raw_descriptor->CreateExternalTextureSource(decode_dimensions)) {
+        if (auto texture = external_source->CreateImpellerTexture(context)) {
+          result(impeller::DlImageImpeller::Make(std::move(texture)),
+                 std::string());
           return;
         }
+      }
+    }
+#endif  // FML_OS_OHOS
 
-        auto upload_texture_and_invoke_result = [result, context, bitmap_result,
-                                                 gpu_disabled_switch]() {
-          UploadTextureToPrivate(result, context,              //
-                                 bitmap_result.device_buffer,  //
-                                 bitmap_result.image_info,     //
-                                 bitmap_result.sk_bitmap,      //
-                                 bitmap_result.resize_info,    //
-                                 gpu_disabled_switch           //
-          );
-        };
-        // The I/O image uploads are not threadsafe on GLES.
-        if (context->GetBackendType() ==
-            impeller::Context::BackendType::kOpenGLES) {
-          io_runner->PostTask(upload_texture_and_invoke_result);
-        } else {
-          upload_texture_and_invoke_result();
-        }
-      });
+    auto max_size_supported =
+        context->GetResourceAllocator()->GetMaxTextureSizeSupported();
+
+    // Always decompress on the concurrent runner.
+    auto bitmap_result =
+        DecompressTexture(raw_descriptor, target_size, max_size_supported,
+                          supports_wide_gamut, context->GetResourceAllocator());
+    if (!bitmap_result.device_buffer) {
+      result(nullptr, bitmap_result.decode_error);
+      return;
+    }
+
+    auto upload_texture_and_invoke_result = [result, context, bitmap_result,
+                                             gpu_disabled_switch]() {
+      UploadTextureToPrivate(result, context,              //
+                             bitmap_result.device_buffer,  //
+                             bitmap_result.image_info,     //
+                             bitmap_result.sk_bitmap,      //
+                             bitmap_result.resize_info,    //
+                             gpu_disabled_switch           //
+      );
+    };
+    // The I/O image uploads are not threadsafe on GLES.
+    if (context->GetBackendType() ==
+        impeller::Context::BackendType::kOpenGLES) {
+      io_runner->PostTask(upload_texture_and_invoke_result);
+    } else {
+      upload_texture_and_invoke_result();
+    }
+  });
 }
 
 ImpellerAllocator::ImpellerAllocator(

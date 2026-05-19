@@ -20,12 +20,12 @@
 
 #include <multimedia/image_framework/image_pixel_map_napi.h>
 #include "fml/logging.h"
+#include "fml/platform/ohos/dynamic_library_loader.h"
 #include "fml/trace_event.h"
 #include "include/core/SkAlphaType.h"
 #include "include/core/SkColorType.h"
 #include "include/core/SkImageInfo.h"
 #include "third_party/skia/include/codec/SkCodecAnimation.h"
-#include "fml/platform/ohos/dynamic_library_loader.h"
 
 #if IMPELLER_SUPPORTS_RENDERING
 #include "flutter/impeller/renderer/backend/vulkan/capabilities_vk.h"
@@ -93,8 +93,7 @@ class OhosExternalTextureSourceImpl final : public ExternalTextureSource {
     TRACE_EVENT0("flutter", "OhosExternalTextureSource::CreateImpellerTexture");
 
     if (!context || !context->IsValid() ||
-        context->GetBackendType() !=
-            impeller::Context::BackendType::kVulkan) {
+        context->GetBackendType() != impeller::Context::BackendType::kVulkan) {
       return nullptr;
     }
     if (!pixelmap_ || !pixelmap_->IsValid() ||
@@ -180,19 +179,24 @@ class OhosExternalTextureSourceImpl final : public ExternalTextureSource {
 #endif  // IMPELLER_SUPPORTS_RENDERING
 
 class OhosImageSourceLoader {
-  using CreateFromDataWithUserBufferFunc = Image_ErrorCode (*)(
-    uint8_t *data, size_t datalength, OH_ImageSourceNative **imageSource);
-  using CreatePixelmapUsingAllocatorFunc = Image_ErrorCode (*)(
-      OH_ImageSourceNative* source,
-      OH_DecodingOptions* opts,
-      IMAGE_ALLOCATOR_TYPE allocator,
-      OH_PixelmapNative** pixelmap);
+  using CreateFromDataWithUserBufferFunc =
+      Image_ErrorCode (*)(uint8_t* data,
+                          size_t datalength,
+                          OH_ImageSourceNative** imageSource);
+  using CreatePixelmapUsingAllocatorFunc =
+      Image_ErrorCode (*)(OH_ImageSourceNative* source,
+                          OH_DecodingOptions* opts,
+                          IMAGE_ALLOCATOR_TYPE allocator,
+                          OH_PixelmapNative** pixelmap);
 
  public:
   OhosImageSourceLoader(void);
   ~OhosImageSourceLoader() = default;
   static std::shared_ptr<OhosImageSourceLoader> GetInstance(void);
-  Image_ErrorCode CreateFromDataWithUserBuffer(uint8_t *data, size_t datalength, OH_ImageSourceNative **imageSource);
+  Image_ErrorCode CreateFromDataWithUserBuffer(
+      uint8_t* data,
+      size_t datalength,
+      OH_ImageSourceNative** imageSource);
 
   /// @brief  Returns true when the platform is new enough (API >= 15) to
   ///         expose `OH_ImageSourceNative_CreatePixelmapUsingAllocator`,
@@ -209,26 +213,28 @@ class OhosImageSourceLoader {
                                                IMAGE_ALLOCATOR_TYPE allocator,
                                                OH_PixelmapNative** pixelmap);
 
-  private:
-    static constexpr char IMAGE_SOURCE_LIB_NAME[] = "libimage_source.so";
-    std::unique_ptr<flutter::DynamicLibraryLoader> loader_;
-    CreateFromDataWithUserBufferFunc createFromDataWithUserBufferFunc_ = nullptr;
-    CreatePixelmapUsingAllocatorFunc createPixelmapUsingAllocatorFunc_ = nullptr;
+ private:
+  static constexpr char IMAGE_SOURCE_LIB_NAME[] = "libimage_source.so";
+  std::unique_ptr<flutter::DynamicLibraryLoader> loader_;
+  CreateFromDataWithUserBufferFunc createFromDataWithUserBufferFunc_ = nullptr;
+  CreatePixelmapUsingAllocatorFunc createPixelmapUsingAllocatorFunc_ = nullptr;
 };
 
-static std::shared_ptr<OhosImageSourceLoader> OhosImageSourceLoderInstance = nullptr;
+static std::shared_ptr<OhosImageSourceLoader> OhosImageSourceLoderInstance =
+    nullptr;
 static std::once_flag OhosImageSourceLoderInitFlag;
 
 std::shared_ptr<OhosImageSourceLoader> OhosImageSourceLoader::GetInstance() {
   std::call_once(OhosImageSourceLoderInitFlag, [&] {
-    OhosImageSourceLoderInstance = std::shared_ptr<OhosImageSourceLoader>(new OhosImageSourceLoader());
+    OhosImageSourceLoderInstance =
+        std::shared_ptr<OhosImageSourceLoader>(new OhosImageSourceLoader());
   });
   return OhosImageSourceLoderInstance;
 }
 
 OhosImageSourceLoader::OhosImageSourceLoader(void)
-    : loader_(std::make_unique<flutter::DynamicLibraryLoader>(IMAGE_SOURCE_LIB_NAME)) {
-
+    : loader_(std::make_unique<flutter::DynamicLibraryLoader>(
+          IMAGE_SOURCE_LIB_NAME)) {
   // `OH_ImageSourceNative_CreatePixelmapUsingAllocator` and the matching
   // `IMAGE_ALLOCATOR_TYPE_DMA` enum are available since API 15 (verified
   // against the local NDK header). `LoadSymbols` may return false when the
@@ -246,7 +252,9 @@ OhosImageSourceLoader::OhosImageSourceLoader(void)
 }
 
 Image_ErrorCode OhosImageSourceLoader::CreateFromDataWithUserBuffer(
-  uint8_t *data, size_t datalength, OH_ImageSourceNative **imageSource) {
+    uint8_t* data,
+    size_t datalength,
+    OH_ImageSourceNative** imageSource) {
   if (!loader_->IsLoaded() || createFromDataWithUserBufferFunc_ == nullptr) {
     return IMAGE_BAD_PARAMETER;
   }
@@ -267,8 +275,7 @@ Image_ErrorCode OhosImageSourceLoader::CreatePixelmapUsingAllocator(
 
 OHOSImageGenerator::OHOSImageGenerator(OH_ImageSourceNative* image_source,
                                        const sk_sp<SkData>& data)
-    : image_source_(image_source),
-      data_(data) {
+    : image_source_(image_source), data_(data) {
   OH_ImageSource_Info* info = nullptr;
   OH_ImageSourceInfo_Create(&info);
   if (info == nullptr) {
@@ -445,10 +452,10 @@ OHOSImageGenerator::CreateExternalTextureSource(
   TRACE_EVENT1("flutter", "Image", "CreateExternalTextureSourceOHOS",
                to_string().c_str());
 
-  auto pixelmap = CreatePixelMap(decode_dimensions.width(),
-                                 decode_dimensions.height(),
-                                 static_cast<int>(frame_index),
-                                 /*prefer_dma=*/true);
+  auto pixelmap =
+      CreatePixelMap(decode_dimensions.width(), decode_dimensions.height(),
+                     static_cast<int>(frame_index),
+                     /*prefer_dma=*/true);
   if (!pixelmap || !pixelmap->IsValid() ||
       pixelmap->allocator_type_ != IMAGE_ALLOCATOR_TYPE_DMA) {
     return nullptr;
@@ -488,17 +495,18 @@ std::shared_ptr<ImageGenerator> OHOSImageGenerator::MakeFromData(
 
   bool isHeldSkData = true;
   Image_ErrorCode err_code = IMAGE_BAD_PARAMETER;
-  std::shared_ptr<OhosImageSourceLoader> ohosImageSourceLoader = OhosImageSourceLoader::GetInstance();
+  std::shared_ptr<OhosImageSourceLoader> ohosImageSourceLoader =
+      OhosImageSourceLoader::GetInstance();
   if (ohosImageSourceLoader != nullptr) {
     err_code = ohosImageSourceLoader->CreateFromDataWithUserBuffer(
-      (uint8_t*)data->bytes(), data->size(), &image_source);
+        (uint8_t*)data->bytes(), data->size(), &image_source);
   }
 
   if (err_code != IMAGE_SUCCESS || image_source == nullptr) {
     // The data will be coyied to ImageSourceNative.
     // No modifications will be made to origin data.
-    err_code = OH_ImageSourceNative_CreateFromData(
-        (uint8_t*)data->bytes(), data->size(), &image_source);
+    err_code = OH_ImageSourceNative_CreateFromData((uint8_t*)data->bytes(),
+                                                   data->size(), &image_source);
     if (err_code != IMAGE_SUCCESS || image_source == nullptr) {
       FML_LOG(ERROR) << "Create ImageSource failed: " << err_code;
       return nullptr;

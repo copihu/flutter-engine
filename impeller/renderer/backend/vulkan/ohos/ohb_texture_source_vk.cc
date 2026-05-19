@@ -280,8 +280,8 @@ OHBTextureSourceVK::OHBTextureSourceVK(
 
   // NOTE: pass the *local* `image` here, not the still-empty member
   // `image_`. We only move into `image_` once everything below succeeds.
-  auto device_memory = AllocateDeviceMemory(context, image.get(),
-                                            native_buffer, onb_props.get());
+  auto device_memory = AllocateDeviceMemory(context, image.get(), native_buffer,
+                                            onb_props.get());
   if (!device_memory) {
     FML_LOG(ERROR) << "OHBTextureSourceVK: AllocateDeviceMemory failed";
     return;
